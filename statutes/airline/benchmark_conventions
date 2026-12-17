@@ -1,0 +1,3 @@
+Benchmark conventions (apply to every case)
+
+(1) Order of checked bags. The passenger's checked bags are assigned to the 1st, 2nd, 3rd and later checked-bag positions in whichever order gives the lowest total cost. A checked bag whose position has a base fee of $0 is a complimentary bag (including for the weight allowance for complimentary bags).

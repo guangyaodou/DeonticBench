@@ -20,9 +20,13 @@ python scripts/download_hf_data.py --splits smoke hard
 # Custom output directory
 python scripts/download_hf_data.py --output-dir /path/to/data
 
-Note: The statute text files in statutes/ (used by sara_numeric,
-sara_binary, and airline) are not part of the HuggingFace dataset and
-still ship with the repository.
+# A previous dataset version (Hugging Face revision / tag), overwriting local files
+python scripts/download_hf_data.py --revision v1.0 --force
+
+Note: The pipeline reads the shared statutes of sara_numeric, sara_binary,
+and airline from the statute files in statutes/, which ship with the
+repository. The Hugging Face records also carry this text in their
+`statutes` field.
 """
 import argparse
 import json
@@ -59,13 +63,14 @@ def strip_prolog_fences(s: str) -> str:
     return s.strip()
 
 
-def download_split(hf_config: str, split: str, cache_dir: Optional[Path] = None) -> List[dict]:
+def download_split(hf_config: str, split: str, cache_dir: Optional[Path] = None,
+                   revision: Optional[str] = None) -> List[dict]:
     """Load one (config, split) pair from HuggingFace and return a plain list."""
     from datasets import load_dataset  # imported here so the error is clear
 
     ds = load_dataset(
         HF_REPO, hf_config, split=split, trust_remote_code=False,
-        cache_dir=str(cache_dir) if cache_dir else None,
+        cache_dir=str(cache_dir) if cache_dir else None, revision=revision,
     )
     rows = [dict(row) for row in ds]
     for row in rows:
@@ -101,6 +106,12 @@ def main() -> None:
         type=Path,
         default=REPO_ROOT / "data",
         help="Root output directory (default: <repo>/data)",
+    )
+    parser.add_argument(
+        "--revision",
+        default=None,
+        help="Hugging Face dataset revision (tag, branch, or commit), e.g. v1.0 "
+             "(default: main, the current release)",
     )
     parser.add_argument(
         "--force",
@@ -150,7 +161,7 @@ def main() -> None:
                     else:
                         print(f"Downloading {domain}/hard (needed for smoke) …", end=" ", flush=True)
                         try:
-                            hard_rows = download_split(hf_config, "hard", args.cache_dir)
+                            hard_rows = download_split(hf_config, "hard", args.cache_dir, args.revision)
                         except Exception as exc:
                             print(f"FAILED\n  {exc}", file=sys.stderr)
                             hard_rows = []
@@ -167,7 +178,7 @@ def main() -> None:
 
             print(f"Downloading {domain}/{split} …", end=" ", flush=True)
             try:
-                rows = download_split(hf_config, split, args.cache_dir)
+                rows = download_split(hf_config, split, args.cache_dir, args.revision)
             except Exception as exc:
                 print(f"FAILED\n  {exc}", file=sys.stderr)
                 continue
@@ -182,8 +193,8 @@ def main() -> None:
 
     print("\nAll done.")
     print(
-        "\nNote: statute files (statutes/sara, statutes/airline) are not included in\n"
-        "the HuggingFace dataset — they are bundled with the repository."
+        "\nNote: the pipeline reads the SARA and Airline statutes from statutes/sara and\n"
+        "statutes/airline, which are bundled with the repository."
     )
 
 

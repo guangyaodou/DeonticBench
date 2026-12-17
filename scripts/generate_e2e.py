@@ -2,6 +2,10 @@
 import argparse
 import inspect
 import json
+import hashlib
+import itertools
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import sys
@@ -32,14 +36,14 @@ from prompts.case_exemplars import (
     EXAMPLE_AIRLINE,
     EXAMPLE_AIRLINE_1_ONLY,
     EXAMPLE_AIRLINE_2_ONLY,
-    EXEMPLAR_SARA_V1,
-    DISCARDED_SARA_EXAMPLE,
+    EXEMPLAR_SARA_NUMERIC,
     EXEMPLAR_SARA_BINARY,
     EXAMPLE_LEGAL_IR_ONE_SHOT,
     EXAMPLE_LEGAL_IR_TWO_SHOT,
     EXAMPLE_USCIS_ONE_SHOT,
 )
 from prompts.dataset_prompts import (
+    concise,
     compose_prompt_prolog_legal_ir,
     compose_prompt_prolog_uscis,
     compose_prompt_source_legal_ir,
@@ -220,9 +224,9 @@ def parse_args() -> Config:
     parser.add_argument("--task", type=str, default="direct", choices=["direct", "prolog", "standalone"], help="Task mode")
     parser.add_argument("--reasoning-effort", type=str, default="medium", choices=["none", "low", "medium", "high"], help="Reasoning effort level for reasoning models (default: medium)")
     parser.add_argument("--airline-exemplar-pool", type=str, default=None,
-                        help="Path to JSON file of correct Prolog programs used for cabin-class retrieval few-shot "
-                             "selection in airline prolog tasks. Defaults to cases-path (leave-one-out from the "
-                             "cases JSON itself).")
+                        help="Optional JSON file of correct Prolog programs for cabin-class retrieval few-shot "
+                             "selection in airline prolog tasks. Must be disjoint from the evaluated cases. "
+                             "Default: no retrieval; use the fixed worked examples (EXAMPLE_AIRLINE).")
     parser.add_argument(
         "--dataset",
         type=str,
@@ -270,17 +274,25 @@ def parse_args() -> Config:
 
 
 def load_statutes(statutes_path: str, events_only: bool = False) -> str:
-    """Load and combine all statute files from the given directory."""
-    file_texts: List[str] = []
+    """Load and combine statute files in the canonical DeonticBench format.
+
+    Matches the `statutes` field of the released SARA/Airline records exactly:
+    files in sorted filename order, each prefixed with "=== <filename> ===",
+    joined by a blank line. A `benchmark_conventions` file, if present, is
+    placed last.
+    """
     try:
-        for filename in os.listdir(statutes_path):
-            if events_only and filename != "events.pl":
-                continue
-            file_path = os.path.join(statutes_path, filename)
-            if os.path.isfile(file_path):
-                with open(file_path, "r", encoding="utf-8") as file:
-                    file_texts.append(file.read())
-        return "\n\n\n\n".join(file_texts)
+        names = sorted(f for f in os.listdir(statutes_path)
+                       if os.path.isfile(os.path.join(statutes_path, f)) and not f.startswith("."))
+        if events_only:
+            names = [f for f in names if f == "events.pl"]
+        if "benchmark_conventions" in names:
+            names = [f for f in names if f != "benchmark_conventions"] + ["benchmark_conventions"]
+        parts = []
+        for filename in names:
+            with open(os.path.join(statutes_path, filename), "r", encoding="utf-8") as file:
+                parts.append(f"=== {filename} ===\n" + file.read().strip())
+        return "\n\n".join(parts)
     except Exception as exc:
         raise RuntimeError(f"Error loading statutes: {exc}") from exc
 
@@ -397,9 +409,15 @@ def compose_prompt_standalone_prolog_sara(statutes: str, case: Dict) -> str:
         "First, write a logic program in prolog to encode the relevant rules defined in the statutes. "
         "Then write a logic program in prolog to encode the facts and rules contained in the case above. "
         "Then write a query to compute and print the value the question asks.\n"
+        # Single-block requirement added for the camera-ready rerun: the "First... Then...
+        # Then..." wording led some models to put rules, facts and query in separate code
+        # blocks, and only the first block is executed. Same requirement as Housing/USCIS.
+        "Put the rules, the facts and the query together in one runnable ```prolog block; "
+        "only that one block is executed, so do not split the program across several code blocks.\n"
         "You must indicate your prolog code using:\n```prolog\n<YOUR_LOGIC_PROGRAM_HERE>\n```\n"
-        "For instance, to answer \"How much tax does Samuel owe in 1992\", your final lines should be "
+        "For instance, to answer \"How much tax does Samuel owe in 1992\", the final lines of that block should be "
         "```prolog:- tax(\"Samuel\", 1992, Tax), format('Tax result: ~w~n', [Tax]).\n:- halt.```"
+        + concise("\n")
     )
 
 
@@ -413,11 +431,15 @@ def compose_prompt_standalone_prolog_binary(statutes: str, case: Dict) -> str:
             "First, write a logic program in Prolog to encode the relevant rules defined in the statutes. "
             "Then write a logic program in Prolog to encode the facts contained in the case above. "
             "Then write a query that checks whether the claim holds, and prints the result.\n"
+            # Single-block requirement added for the camera-ready rerun (see the SARA
+            # numeric zero-shot prompt above).
+            " Put the rules, the facts and the query together in one runnable ```prolog block; "
+            "only that one block is executed, so do not split the program across several code blocks.\n"
             " You must indicate your prolog code using:\n```prolog\n<YOUR_LOGIC_PROGRAM_HERE>\n```\n"
             " Your program's final output must be exactly one of:\n"
             "   Result: Entailment\n"
             "   Result: Contradiction\n\n"
-            " For example, your final lines should follow this pattern:\n"
+            " For example, the final lines of that block should follow this pattern:\n"
             "```prolog\n"
             ":- (  <your_verification_goal>\n"
             "   -> format('Result: Entailment~n')\n"
@@ -425,7 +447,7 @@ def compose_prompt_standalone_prolog_binary(statutes: str, case: Dict) -> str:
             "   ).\n"
             ":- halt.\n"
             "```\n"
-            " Follow this format exactly. Think step-by-step before answering.")
+            " Follow this format exactly." + concise(" ") + " Think step-by-step before answering.")
 
 def compose_prompt_prolog_binary(statutes: str, case: Dict, exemplars=EXEMPLAR_SARA_BINARY) -> str:
     """Create a formatted prompt for binary (entailment/contradiction) Prolog generation with few-shot examples."""
@@ -452,7 +474,7 @@ def compose_prompt_prolog_binary(statutes: str, case: Dict, exemplars=EXEMPLAR_S
             "   ).\n"
             ":- halt.\n"
             "```\n"
-            " Follow the examples' format exactly. Think step-by-step before answering.")
+            " Follow the examples' format exactly." + concise(" ") + " Think step-by-step before answering.")
 
 def compose_prompt_standalone_prolog_airline(statutes: str, case: Dict) -> str:
     return (
@@ -461,16 +483,23 @@ def compose_prompt_standalone_prolog_airline(statutes: str, case: Dict) -> str:
         f"## Question: {case['question']}\n\n"
         "Write a complete runnable SWI-Prolog program that computes the answer. "
         "Indicate your prolog code using:\n```prolog\n<YOUR_LOGIC_PROGRAM_HERE>\n```\n"
-        "Final lines should print total result and halt."
+        "Final lines should print total result and halt. "
+        # Output format added for the camera-ready rerun: the original line did not
+        # say how to print the total, so correct programs printing e.g. "TOTAL: $1421"
+        # were scored as abstentions. Same line the few-shot exemplars and reference
+        # programs use, and the line the scorer parses.
+        "The program's final output must be exactly one line of the form `Total cost: <amount>`, "
+        "with the amount as a plain number (no $ sign or commas), for example:\n"
+        "```prolog\n:- total_cost(Total), format('Total cost: ~w~n', [Total]).\n:- halt.\n```"
+        + concise("\n")
     )
 
-# def compose_prompt_prolog_sara(statutes: str, case: Dict, exemplars=EXEMPLAR_SARA_V1) -> str:
-def compose_prompt_prolog_sara(statutes: str, case: Dict, exemplars=DISCARDED_SARA_EXAMPLE + EXEMPLAR_SARA_V1) -> str:
+def compose_prompt_prolog_sara(statutes: str, case: Dict, exemplars=EXEMPLAR_SARA_NUMERIC) -> str:
     """Create a formatted prompt for the model (Sara Prolog)."""
     return (f"## Statutes:\n{statutes}\n\n"
-        "Here are example prolog program formats to follow:\n\n"
-        f"Examples:\n{exemplars}\n\n"
-        "Based on the examples above, write a prolog program for the case and question below.\n\n"
+        "Here is an example prolog program format to follow:\n\n"
+        f"Example:\n{exemplars}\n\n"
+        "Based on the example above, write a prolog program for the case and question below.\n\n"
         f"## Case: {case['text']}\n\n"
         f"## Question: {case['question']}\n\n"
         "The question above asks about the case in relation to the statutes. "
@@ -480,20 +509,21 @@ def compose_prompt_prolog_sara(statutes: str, case: Dict, exemplars=DISCARDED_SA
         " You must indicate your prolog code using:\n```prolog\n<YOUR_LOGIC_PROGRAM_HERE>\n```\n"
         """ For instance, to answer "How much tax does Samuel owe in 1992", your final lines should be ```prolog:- tax("Samuel", 1992, Tax), format('Tax result: ~w~n', [Tax]).\n:- halt.```"""
         " Follow this format exactly. You will only receive credit if the code you write within this block computes the exact correct tax value."
-        " Think step-by-step before answering.")
+        + concise(" ")
+        + " Think step-by-step before answering.")
 
 
 def compose_prompt_prolog_airline(statutes: str, case: Dict, exemplars: str = None) -> str:
     """Create a formatted prompt for the model."""
     # Use per-case retrieved exemplar if available (set by main() via --airline-exemplar-pool),
-    # otherwise fall back to the fixed EXAMPLE_AIRLINE_2_ONLY.
+    # otherwise fall back to the fixed two-shot EXAMPLE_AIRLINE (Sarah/Main Cabin, Thomas/First).
     if exemplars is None:
-        exemplars = case.get('exemplar', EXAMPLE_AIRLINE_2_ONLY)
+        exemplars = case.get('exemplar', EXAMPLE_AIRLINE)
     return (f"Statutory Terms:\n{statutes}\n\n"
             f"Examples:\n{exemplars}\n\n"
             f"% Text\n% {case['text']}\n\n"
             f"% Question\n%  {case['question']}\n\n"
-            "Write a prolog program that will compute the tax burden for the described case. "
+            "Write a prolog program that will compute the total cost (including the flight ticket fee, checked bag fees, and cost of special needs) for the described passenger, according to the policies above. "
             "Follow the examples given above. Your answer should be a prolog program."
             " These programs follow a neo-Davidsonian structure, with predicates for events defined as descriptive phrases while predicates for individuals are names"
             " Indicate your prolog code using:\n```prolog\n<YOUR_LOGIC_PROGRAM_HERE>\n```\n"
@@ -503,7 +533,8 @@ def compose_prompt_prolog_airline(statutes: str, case: Dict, exemplars: str = No
             :- total_cost(Total), format('Total cost: ~w~n', [Total]).
             :- halt."""
             " Copy the example format exactly. If your output does not execute in accordance with the statutes above, you will receive no credit for accurately parsing the cases."
-            " Think step-by-step before answering.")
+            + concise(" ")
+            + " Think step-by-step before answering.")
 
 
 @dataclass
@@ -605,15 +636,57 @@ def _finalize_generation_lists(
 def run_inference(cases: List[Dict], statutes: str, config: Config, prompt_composer=compose_prompt_source) -> List[Dict]:
     """Run model inference on all cases."""
     long_timeout_client = httpx.Client(timeout=7200)
-    client = OpenAI(
-        base_url=config.api_base_url,
-        api_key=config.api_key,
-        http_client=long_timeout_client,
-    )
+    # A comma-separated api_base_url lists several identical servers (e.g. one vLLM replica per GPU);
+    # cases are spread over them round-robin.
+    clients = [
+        OpenAI(base_url=u.strip(), api_key=config.api_key, http_client=long_timeout_client)
+        for u in config.api_base_url.split(",") if u.strip()
+    ]
+    client = clients[0]
+    _rr = itertools.count()
+    _rr_lock = threading.Lock()
 
-    processed_cases: List[Dict] = []
-    for _, case_query in tqdm(list(enumerate(cases)), desc="Processing cases"):
+    def _pick_client():
+        with _rr_lock:
+            return clients[next(_rr) % len(clients)]
+
+    # Optional per-case cache (DEONTIC_EVAL_CACHE=1): every finished case is appended to
+    # <output_path>/.case_cache.jsonl, so a re-queued job skips cases already done. Keyed by the
+    # request settings and prompt; only fully successful cases are cached (failures are retried).
+    cache_path, cache = None, {}
+    if os.environ.get("DEONTIC_EVAL_CACHE") == "1":
+        os.makedirs(config.output_path, exist_ok=True)
+        cache_path = os.path.join(config.output_path, ".case_cache.jsonl")
+        if os.path.exists(cache_path):
+            with open(cache_path, encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        rec = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue  # torn last line from a killed job
+                    cache[rec["key"]] = rec["case"]
+            with open(cache_path, "rb+") as f:  # end a torn last line so new appends start clean
+                f.seek(0, 2)
+                if f.tell() and (f.seek(-1, 2) or True) and f.read(1) != b"\n":
+                    f.write(b"\n")
+            print(f"Eval cache: {len(cache)} finished cases in {cache_path}")
+    def _cache_key(prompt):
+        key = [config.model_name, config.num_generations, config.temperature,
+               os.environ.get("DEONTIC_MAX_TOKENS"), prompt]
+        if os.environ.get("DEONTIC_SYSTEM_PROMPT"):  # only extends the key when set, so old caches stay valid
+            key.append(os.environ["DEONTIC_SYSTEM_PROMPT"])
+        blob = json.dumps(key)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+    # DEONTIC_CASE_CONCURRENCY=N keeps N cases in flight (default 1 = sequential, as before).
+    # Results keep the input order; cache appends are serialised by a lock.
+    cache_lock = threading.Lock()
+
+    def _one(case_query):
+        client = _pick_client()
         prompt = prompt_composer(statutes, case_query)
+        if cache_path and _cache_key(prompt) in cache:
+            return cache[_cache_key(prompt)]
         processed_case = {
             "text": case_query.get("text", ""),
             "question": case_query["question"],
@@ -630,6 +703,8 @@ def run_inference(cases: List[Dict], statutes: str, config: Config, prompt_compo
             {"role": "system", "content": "You are a helpful assistant trained to conduct deontic reasoning"},
             {"role": "user", "content": prompt},
         ]
+        if os.environ.get("DEONTIC_SYSTEM_PROMPT") == "none":  # match SFT data, which has no system turn
+            messages = messages[1:]
 
         use_logprobs = False  # Keep existing behavior.
         use_reasoning = config.model_name in reasoning_models
@@ -661,6 +736,10 @@ def run_inference(cases: List[Dict], statutes: str, config: Config, prompt_compo
                 request_args.pop("temperature", None)
             for arg, val in model_arg_dict.get(config.model_name, {}).items():
                 request_args[arg] = val
+            # Optional output-length cap for self-served models (applied equally to every model).
+            cap = os.environ.get("DEONTIC_MAX_TOKENS")
+            if cap and "max_tokens" not in request_args and "max_completion_tokens" not in request_args:
+                request_args["max_tokens"] = int(cap)
 
             is_openrouter = "openrouter.ai" in config.api_base_url
             is_together = "together.xyz" in config.api_base_url
@@ -798,7 +877,15 @@ def run_inference(cases: List[Dict], statutes: str, config: Config, prompt_compo
             processed_case["token_logprobs"] = token_logprobs_out
         processed_case["generated_tokens"] = generated_tokens
         processed_case["prompt_tokens"] = prompt_tokens
-        processed_cases.append(processed_case)
+        if cache_path and processed_case["case_status"] == "ok":
+            with cache_lock, open(cache_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"key": _cache_key(prompt), "case": processed_case}) + "\n")
+                f.flush(); os.fsync(f.fileno())
+        return processed_case
+
+    workers = max(1, int(os.environ.get("DEONTIC_CASE_CONCURRENCY", "1")))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        processed_cases = list(tqdm(pool.map(_one, cases), total=len(cases), desc="Processing cases"))
 
     return processed_cases
 
@@ -876,8 +963,13 @@ def main():
         statutes_source = ""
 
     # Inject per-case retrieved exemplars for airline few-shot (cabin-class retrieval)
-    if config.dataset == "airline" and config.task == "prolog":
-        pool_path = config.airline_exemplar_pool or config.cases_path
+    # Only when a separate pool is passed explicitly. By default we use the fixed
+    # worked examples (EXAMPLE_AIRLINE / EXAMPLE_AIRLINE_2_ONLY), whose cases are
+    # outside the hard split and encode only their own route's fee rows; retrieving
+    # from the evaluated file itself would show the model another case's complete
+    # policy encoding.
+    if config.dataset == "airline" and config.task == "prolog" and config.airline_exemplar_pool:
+        pool_path = config.airline_exemplar_pool
         pool_by_class = load_airline_exemplar_pool(pool_path)
         for case in cases:
             case['exemplar'] = retrieve_airline_exemplar(pool_by_class, case['text'])

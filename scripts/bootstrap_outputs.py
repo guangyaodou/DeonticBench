@@ -29,6 +29,7 @@ python scripts/bootstrap_outputs.py                    # all domains & modes
 python scripts/bootstrap_outputs.py --domains airline sara_numeric
 python scripts/bootstrap_outputs.py --modes few_shot direct
 python scripts/bootstrap_outputs.py --output bootstrap_results/
+python scripts/bootstrap_outputs.py --split smoke      # runs made with SPLIT=smoke
 """
 
 from __future__ import annotations
@@ -61,6 +62,14 @@ DOMAIN_DATA_FILES: Dict[str, str] = {
     "uscis":        "data/uscis-aao/hard.json",
 }
 
+# Macro-F1 class sets (AAAI supplementary, "Detailed Metrics").
+USCIS_REMANDED = 2
+F1_CLASSES: Dict[str, List[int]] = {
+    "sara_binary": [1, 0],               # Entailment / Contradiction
+    "housing":     [1, -1],              # yes / no
+    "uscis":       [1, -1, USCIS_REMANDED],  # Accepted / Dismissed / Remanded
+}
+
 ALL_DOMAINS = list(DOMAIN_DATA_FILES.keys())
 ALL_MODES   = ["few_shot", "zero_shot", "direct"]
 
@@ -69,6 +78,8 @@ DOMAINS_WITH_EMBEDDED_LABEL = {"housing", "uscis"}
 
 # Domains with numeric labels (allow ±1 rounding tolerance)
 NUMERIC_DOMAINS = {"sara_numeric", "airline"}
+LENIENT_NUMERIC = False
+SPLIT = "hard"   # data split the runs were made on (set by --split)
 
 
 # ── label loading ─────────────────────────────────────────────────────────────
@@ -80,6 +91,8 @@ def load_labels(domain: str) -> List:
     already normalised to 1 / -1 / 0 matching generate_e2e.py conventions.
     """
     data_file = REPO_ROOT / DOMAIN_DATA_FILES[domain]
+    if SPLIT != "hard":
+        data_file = data_file.with_name(f"{SPLIT}.json")
     if not data_file.exists():
         return []
     with open(data_file) as f:
@@ -114,12 +127,16 @@ def _norm_housing(val) -> int:
 
 
 def _norm_uscis(val) -> int:
-    """Accepted → 1, Dismissed → -1, unknown → 0."""
+    """Accepted → 1, Dismissed → -1, Remanded → 2, unknown → 0 (three-label AAAI scheme)."""
     if isinstance(val, (int, float)):
         iv = int(val)
+        if iv == USCIS_REMANDED:
+            return USCIS_REMANDED
         return 1 if iv > 0 else (-1 if iv < 0 else 0)
     s = str(val).strip().lower()
-    if s in {"accepted", "accept", "yes", "1", "+1", "remand", "remanded"}:
+    if s in {"remand", "remanded"}:
+        return USCIS_REMANDED
+    if s in {"accepted", "accept", "sustained", "yes", "1", "+1"}:
         return 1
     if s in {"dismissed", "dismiss", "no", "-1"}:
         return -1
@@ -228,12 +245,25 @@ def _extract_outcome_from_swipl(out_lines: List[str], domain: str):
     if domain in NUMERIC_DOMAINS:
         # Look for "Tax result: <num>" or "Total cost: <num>"
         for l in nonempty:
-            m = re.search(r"(?:Tax result|Total cost)[:\s]+([+-]?\d[\d,]*(?:\.\d+)?)", l, re.IGNORECASE)
+            m = re.search(r"(?:Tax result|Total cost)[:\s]+\$?\s*([+-]?\d[\d,]*(?:\.\d+)?)", l, re.IGNORECASE)
             if m:
                 try:
                     return float(m.group(1).replace(",", ""))
                 except ValueError:
                     pass
+        if LENIENT_NUMERIC:
+            # Eval-copy option (--lenient-numeric): accept "$" before the amount
+            # ("Total cost: $1421") and, failing that, a final output line that
+            # is a short label followed by a single amount ("Total: 1421").
+            for l in nonempty:
+                m = re.search(r"(?:Tax result|Total cost)[:\s]*\$\s*([+-]?\d[\d,]*(?:\.\d+)?)", l, re.IGNORECASE)
+                if m:
+                    return float(m.group(1).replace(",", ""))
+            for l in reversed(nonempty):
+                m = re.fullmatch(r"\s*[A-Za-z][A-Za-z ()_-]{0,40}[:=]\s*\$?\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*", l)
+                if m:
+                    return float(m.group(1).replace(",", ""))
+                break
         return ABSTAIN
 
     elif domain == "sara_binary":
@@ -244,17 +274,18 @@ def _extract_outcome_from_swipl(out_lines: List[str], domain: str):
         return ABSTAIN
 
     elif domain == "uscis":
-        # Last non-empty line is the Prolog verdict (or an error message)
+        # The last non-label output line must be exactly one disposition (surrounding
+        # quotes/backticks and a trailing period tolerated), as the prompt requires.
+        # Anything else (error message, undefined-predicate report, extra text) is an
+        # abstention. Exact match replaced the public harness's substring match on
+        # 2026-12-11: an error naming a predicate such as prior_aao_dismissed_... was
+        # otherwise scored as a Dismissed prediction.
+        dispositions = {"accepted": 1, "dismissed": -1, "remanded": USCIS_REMANDED}
         for l in reversed(nonempty):
-            s = l.strip().lower()
+            s = l.strip().strip("'\"`.").strip().lower()
             if s.startswith("label:"):
                 continue   # skip the embedded-label line
-            if "accepted" in s:
-                return 1
-            if "dismissed" in s:
-                return -1
-            # Error / undefined predicate / etc. → abstain
-            return ABSTAIN
+            return dispositions.get(s, ABSTAIN)
         return ABSTAIN
 
     elif domain == "housing":
@@ -344,12 +375,12 @@ def _parse_direct_answer(text: str, domain: str):
         return ABSTAIN
 
     elif domain == "uscis":
-        m = re.search(r"\\boxed\{(Accepted|Dismissed)\}", text, re.IGNORECASE)
+        m = re.search(r"\\boxed\{(Accepted|Dismissed|Remanded)\}", text, re.IGNORECASE)
         if m:
             raw = m.group(1).lower()
-            return 1 if "accept" in raw else -1
+            return {"accepted": 1, "dismissed": -1, "remanded": USCIS_REMANDED}[raw]
         positions = []
-        for tok, val in [("accepted", 1), ("dismissed", -1)]:
+        for tok, val in [("accepted", 1), ("dismissed", -1), ("remanded", USCIS_REMANDED)]:
             idx = text.lower().rfind(tok)
             if idx >= 0:
                 positions.append((idx, val))
@@ -360,7 +391,7 @@ def _parse_direct_answer(text: str, domain: str):
     elif domain == "housing":
         # Prompt says "Answer with one token: Yes or No."
         # Check the very start of the answer first
-        first_token = text.strip().split()[0].lower().rstrip(".,;:") if text.strip() else ""
+        first_token = text.strip().split()[0].lower().strip("*_#`").rstrip(".,;:").strip("*_#`") if text.strip() else ""  # tolerate markdown "**No**"
         if first_token in ("yes", "y"):
             return 1
         if first_token in ("no", "n"):
@@ -439,6 +470,38 @@ def _is_correct(outcome, label, domain: str) -> bool:
         return int(round(float(outcome))) == int(float(label))
 
 
+# ── macro-F1 (AAAI supplementary) ─────────────────────────────────────────────
+
+def macro_f1(pairs: List[Tuple[int, object]], domain: str) -> float:
+    """Macro-F1 over (gold, prediction) pairs.
+
+    Abstentions (same rule in every domain): an abstention is a false negative
+    for the gold class and is not a predicted positive for any class. So it
+    always lowers macro-F1 (scored as incorrect), without crediting or charging
+    a class the model never predicted. Classes with 2TP+FP+FN = 0 score 0.
+    """
+    classes = F1_CLASSES[domain]
+    tp = {c: 0 for c in classes}; fp = {c: 0 for c in classes}; fn = {c: 0 for c in classes}
+    for gold, pred in pairs:
+        gold = int(gold)
+        if _is_abstain(pred):
+            p = None
+        else:
+            p = int(round(float(pred)))
+        if p == gold:
+            tp[gold] += 1
+        else:
+            if gold in fn:
+                fn[gold] += 1
+            if p in fp:
+                fp[p] += 1
+    f1s = []
+    for c in classes:
+        d = 2 * tp[c] + fp[c] + fn[c]
+        f1s.append(2 * tp[c] / d if d else 0.0)
+    return float(np.mean(f1s))
+
+
 # ── bootstrap ─────────────────────────────────────────────────────────────────
 
 def bootstrap_accuracy(
@@ -479,11 +542,13 @@ def bootstrap_accuracy(
     rep_accs    = []
     rep_abstain = []
     rep_wrong   = []
+    rep_f1      = []
 
     for _ in range(n_bootstrap):
         idxs      = rng.integers(0, n, size=n)
         n_correct = 0
         n_abstain = 0
+        pairs     = []
 
         for i in idxs:
             item     = items[i]
@@ -492,12 +557,15 @@ def bootstrap_accuracy(
             if not outcomes:
                 continue   # no generations recorded — skip (matches reference)
             chosen = outcomes[int(rng.integers(0, len(outcomes)))]
+            pairs.append((label, chosen))
             if _is_abstain(chosen):
                 n_abstain += 1
             elif _is_correct(chosen, label, domain):
                 n_correct += 1
 
         rep_accs.append(n_correct / n)
+        if domain in F1_CLASSES:
+            rep_f1.append(macro_f1(pairs, domain))
         rep_abstain.append(n_abstain / n)
         rep_wrong.append((n - n_correct - n_abstain) / n)
 
@@ -508,7 +576,23 @@ def bootstrap_accuracy(
     mean_abstain, lo_abstain, hi_abstain = _stats(rep_abstain)
     mean_wrong,   lo_wrong,   hi_wrong   = _stats(rep_wrong)
 
+    out_f1 = {}
+    if rep_f1:
+        m_f1, lo_f1, hi_f1 = _stats(rep_f1)
+        # point estimate on the full set (first generation per case)
+        full_pairs = [(it["label"], it["outcomes"][0]) for it in items if it["outcomes"]]
+        out_f1 = {
+            "macro_f1_point":   round(macro_f1(full_pairs, domain), 4),
+            "mean_macro_f1":    round(m_f1, 4),
+            "f1_ci_low_95":     round(lo_f1, 4),
+            "f1_ci_high_95":    round(hi_f1, 4),
+        }
+    full_acc = sum(1 for it in items if it["outcomes"] and _is_correct(it["outcomes"][0], it["label"], domain)) / n
+    full_abs = sum(1 for it in items if (not it["outcomes"]) or _is_abstain(it["outcomes"][0])) / n
     return {
+        **out_f1,
+        "accuracy_point":           round(full_acc, 4),
+        "abstain_point":            round(full_abs, 4),
         "n_items":                  n,
         "mean_accuracy":            round(mean_acc,     4),
         "acc_ci_low_95":            round(lo_acc,       4),
@@ -605,9 +689,18 @@ def main():
         metavar="MODE",
         help="Modes to evaluate: few_shot, zero_shot, direct (default: all)",
     )
+    parser.add_argument("--lenient-numeric", action="store_true",
+                        help="Also accept '$' amounts / 'Label: N' final lines in numeric swipl output")
+    parser.add_argument("--split", default="hard", choices=["hard", "smoke", "whole"],
+                        help="Split the runs were made on; gold labels are read from "
+                             "data/<domain>/<split>.json (default: hard)")
     parser.add_argument("--n-bootstrap", type=int, default=1000)
     parser.add_argument("--rng-seed",    type=int, default=42)
     args = parser.parse_args()
+    global LENIENT_NUMERIC
+    LENIENT_NUMERIC = bool(args.lenient_numeric)
+    global SPLIT
+    SPLIT = args.split
 
     outputs_dir = Path(args.outputs_dir)
     out_root    = Path(args.output)
@@ -646,6 +739,9 @@ def main():
         stats = bootstrap_accuracy(combined, domain, args.n_bootstrap, args.rng_seed)
         print(f"    Accuracy:  {stats['mean_accuracy']:.4f}  "
               f"[{stats['acc_ci_low_95']:.4f}, {stats['acc_ci_high_95']:.4f}]")
+        if "mean_macro_f1" in stats:
+            print(f"    Macro-F1:  {stats['mean_macro_f1']:.4f}  "
+                  f"[{stats['f1_ci_low_95']:.4f}, {stats['f1_ci_high_95']:.4f}]")
         print(f"    Abstain:   {stats['mean_abstain_rate']:.4f}  "
               f"[{stats['abstain_ci_low_95']:.4f}, {stats['abstain_ci_high_95']:.4f}]")
         print(f"    Wrong:     {stats['mean_wrong_rate']:.4f}  "
@@ -680,11 +776,16 @@ def main():
     print("Summary")
     print("=" * 90)
     all_rows = [r for rows in results.values() for r in rows]
-    summary  = pd.DataFrame(all_rows)[
+    sdf = pd.DataFrame(all_rows)
+    for col in ("macro_f1_point", "mean_macro_f1", "f1_ci_low_95", "f1_ci_high_95"):
+        if col not in sdf.columns:
+            sdf[col] = np.nan
+    summary  = sdf[
         ["domain", "mode", "model",
          "n_items",
-         "mean_accuracy", "acc_ci_low_95", "acc_ci_high_95",
-         "mean_abstain_rate", "mean_wrong_rate"]
+         "accuracy_point", "mean_accuracy", "acc_ci_low_95", "acc_ci_high_95",
+         "macro_f1_point", "mean_macro_f1", "f1_ci_low_95", "f1_ci_high_95",
+         "mean_abstain_rate", "abstain_point", "mean_wrong_rate"]
     ].sort_values(["domain", "mode", "mean_accuracy"], ascending=[True, True, False])
     print(summary.to_string(index=False))
 

@@ -3,526 +3,629 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DeonticBench — A Benchmark for Reasoning over Rules</title>
-<meta name="description" content="DeonticBench is a benchmark for evaluating LLMs on deontic reasoning over real-world legal and regulatory statutes, spanning five domains with verified reference Prolog programs." />
-
-<!-- Open Graph / social cards -->
+<title>DeonticBench — A Benchmark for Reasoning over Rules (AAAI 2027)</title>
+<meta name="description" content="DeonticBench v2.0: 1,942 audited tasks for evaluating LLMs on deontic reasoning over real-world tax, airline, housing, and immigration rules, each with a reference Prolog program." />
 <meta property="og:title" content="DeonticBench — A Benchmark for Reasoning over Rules" />
-<meta property="og:description" content="Evaluating LLMs on deontic reasoning over real-world legal and regulatory statutes across five domains." />
+<meta property="og:description" content="1,942 audited deontic-reasoning tasks over real-world rules, with reference Prolog programs. Dataset v2.0, AAAI 2027." />
 <meta property="og:type" content="website" />
-<meta property="og:image" content="assets/teaser.png" />
-<meta property="og:url" content="https://guangyaodou.github.io/DeonticBench" />
+<meta property="og:image" content="https://guangyaodou.github.io/DeonticBench/assets/teaser.png" />
+<meta property="og:url" content="https://guangyaodou.github.io/DeonticBench/" />
 <meta name="twitter:card" content="summary_large_image" />
-
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
 <style>
   :root {
+    --ink: #14161f;
+    --ink-2: #3d4352;
+    --muted: #6b7283;
+    --line: #e4e6ec;
     --bg: #ffffff;
-    --bg-soft: #f6f7f9;
-    --ink: #1a1d23;
-    --ink-soft: #525a66;
-    --line: #e6e8ec;
-    --brand: #2b50d6;
-    --brand-dark: #1d39a6;
-    --accent: #0e9f7a;
-    --max: 1040px;
+    --bg-soft: #f6f7fa;
+    --accent: #3b4cca;
+    --accent-soft: #eef0fc;
+    --few: #2c6fd1;
+    --zero: #e0662f;
+    --direct: #1b9e77;
+    --warn-bg: #fff7e8;
+    --warn-line: #f2c879;
     --radius: 12px;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--ink);
-    background: var(--bg);
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
-  a { color: var(--brand); text-decoration: none; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  code { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: 0.86em; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .narrow { max-width: 820px; }
 
-  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
-  section { padding: 56px 0; border-top: 1px solid var(--line); }
-  section:first-of-type { border-top: none; }
-  h2 {
-    font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em;
-    margin: 0 0 20px; text-align: center;
-  }
+  /* nav */
+  nav.top { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.top .wrap { display: flex; align-items: center; gap: 22px; height: 56px; }
+  nav.top .brand { font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
+  nav.top .brand span { color: var(--accent); }
+  nav.top .links { display: flex; gap: 18px; margin-left: auto; font-size: 0.92rem; }
+  nav.top .links a { color: var(--ink-2); }
+  nav.top .links a:hover { color: var(--accent); text-decoration: none; }
+  nav.top .ver { font-size: 0.75rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; }
 
-  /* ---------- Hero ---------- */
-  .hero {
-    text-align: center;
-    padding: 72px 24px 48px;
-    background:
-      radial-gradient(1200px 480px at 50% -120px, rgba(43,80,214,0.10), transparent 70%),
-      var(--bg);
-  }
-  .hero h1 {
-    font-size: clamp(2.4rem, 6vw, 3.8rem);
-    font-weight: 800; letter-spacing: -0.035em;
-    margin: 0 0 6px;
-    background: linear-gradient(90deg, var(--brand-dark), var(--brand) 55%, var(--accent));
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .hero .tagline {
-    font-size: clamp(1.05rem, 2.4vw, 1.4rem);
-    color: var(--ink-soft); font-weight: 500; margin: 0 0 28px;
-  }
-  .authors {
-    max-width: 760px; margin: 0 auto 6px;
-    font-size: 1.05rem; color: var(--ink);
-  }
-  .authors a { color: var(--ink); border-bottom: 1px dashed var(--line); }
-  .affil { color: var(--ink-soft); font-size: 0.95rem; margin: 4px auto 0; max-width: 700px; }
-  .venue { color: var(--ink-soft); font-size: 0.95rem; margin-top: 10px; font-style: italic; }
+  /* hero */
+  header.hero { padding: 64px 0 36px; text-align: center; background: radial-gradient(1200px 400px at 50% -10%, #e9ecff 0%, rgba(255,255,255,0) 70%); }
+  .badges { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .badge { font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); }
+  .badge.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
+  header.hero h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); margin: 0; letter-spacing: -0.03em; line-height: 1.1; }
+  header.hero .tagline { font-size: clamp(1.1rem, 2.4vw, 1.4rem); color: var(--ink-2); margin: 10px 0 22px; }
+  .authors { font-size: 1rem; margin: 0 auto 6px; max-width: 820px; }
+  .authors a { color: var(--ink); border-bottom: 1px solid var(--line); }
+  .authors a:hover { text-decoration: none; border-color: var(--accent); }
+  .affil { color: var(--muted); font-size: 0.9rem; margin: 0 0 26px; }
+  .btn-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 0.95rem; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .btn:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.soon { cursor: default; color: var(--muted); background: var(--bg-soft); border-style: dashed; }
+  .btn.soon:hover { color: var(--muted); border-color: var(--line); }
+  .btn svg, .btn img { width: 18px; height: 18px; flex: none; }
+  .btn svg { fill: currentColor; }
 
-  .btn-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 30px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 11px 20px; border-radius: 999px;
-    background: var(--ink); color: #fff; font-weight: 600; font-size: 0.98rem;
-    border: 1px solid var(--ink); transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
-  }
-  .btn:hover { text-decoration: none; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,0.14); }
-  .btn.alt { background: #fff; color: var(--ink); border-color: var(--line); }
-  .btn.alt:hover { border-color: var(--ink-soft); }
-  .btn svg { width: 18px; height: 18px; fill: currentColor; }
-  .btn-logo { width: 18px; height: 18px; display: block; object-fit: contain; }
+  .venue-banner { display: inline-flex; align-items: center; gap: 7px; margin: 0 auto 18px; padding: 5px 14px; border-radius: 999px; background: var(--accent-soft); border: 1px solid #d5dafa; color: var(--accent); font-weight: 600; font-size: 0.88rem; }
+  .venue-banner svg { width: 14px; height: 14px; fill: var(--accent); flex: none; }
+  .venue-banner .vt > span { font-weight: 500; color: var(--ink-2); }
+  @media (max-width: 480px) { .venue-banner { font-size: 0.76rem; padding: 4px 11px; white-space: nowrap; } }
+  nav.top .venue { font-size: 0.75rem; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 2px 10px; }
+  .notice { display: flex; gap: 14px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin: 30px auto 0; max-width: 820px; text-align: left; font-size: 0.94rem; color: var(--ink-2); box-shadow: 0 4px 16px rgba(20, 22, 31, 0.05); }
+  .notice strong { color: var(--ink); }
+  .notice .ico { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 0.85rem; font-family: Georgia, serif; font-style: italic; margin-top: 1px; }
 
-  /* ---------- Teaser ---------- */
-  .teaser { text-align: center; }
-  .teaser img {
-    width: 100%; max-width: 940px; height: auto;
-    border: 1px solid var(--line); border-radius: var(--radius);
-    box-shadow: 0 10px 40px rgba(20,30,60,0.08);
-  }
-  .caption { color: var(--ink-soft); font-size: 0.92rem; max-width: 860px; margin: 16px auto 0; text-align: left; }
+  /* sections */
+  section { padding: 56px 0; }
+  section.alt { background: var(--bg-soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  h2 { font-size: 1.8rem; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .kicker { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+  .lead { color: var(--ink-2); margin: 0 0 28px; max-width: 760px; }
+  figure { margin: 0; }
+  figure img { width: 100%; height: auto; display: block; border-radius: var(--radius); border: 1px solid var(--line); background: #fff; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 12px; }
 
-  /* ---------- Abstract ---------- */
-  .abstract p { max-width: 820px; margin: 0 auto; font-size: 1.06rem; color: #2b313b; }
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 34px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; text-align: center; }
+  .stat .n { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .stat .l { font-size: 0.85rem; color: var(--muted); }
 
-  /* ---------- Highlights ---------- */
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card {
-    background: var(--bg-soft); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 22px;
-  }
-  .card .num { font-size: 1.9rem; font-weight: 800; color: var(--brand); letter-spacing: -0.02em; }
-  .card h3 { margin: 6px 0 6px; font-size: 1.08rem; }
-  .card p { margin: 0; color: var(--ink-soft); font-size: 0.96rem; }
-
-  /* ---------- Table ---------- */
-  .table-wrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 0.96rem; }
-  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
-  th { background: var(--bg-soft); font-weight: 700; }
+  /* tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  thead th { background: var(--bg-soft); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); font-weight: 700; }
+  tbody tr:last-child td { border-bottom: none; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  tbody tr:hover { background: #fafbfc; }
-  .dom { font-weight: 700; }
+  td.nw { white-space: nowrap; }
+  .ds-name { font-weight: 700; white-space: nowrap; }
+  .ds-name a { color: var(--ink); }
+  .muted { color: var(--muted); }
+  .small { font-size: 0.85rem; }
 
-  /* ---------- Dataset table (centered) ---------- */
-  .dataset { width: auto; margin: 0 auto; display: inline-table; }
-  .dataset th, .dataset td { text-align: center; }
-  .dataset th.num { text-align: center; }
-  .dataset td.num { text-align: center; }
-  .dataset td.desc { text-align: left; }
+  /* modes */
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .card h3 { margin: 6px 0 6px; font-size: 1.05rem; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 0.94rem; }
+  .pill { display: inline-block; font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; color: #fff; }
+  .pill.few { background: var(--few); } .pill.zero { background: var(--zero); } .pill.direct { background: var(--direct); }
 
-  /* ---------- Modes ---------- */
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .mode { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
-  .mode .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: rgba(43,80,214,0.10); color: var(--brand-dark); margin-bottom: 8px; }
-  .mode h3 { margin: 0 0 6px; font-size: 1.06rem; }
-  .mode p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+  /* results */
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+  .seg button { font: inherit; font-size: 0.9rem; font-weight: 600; border: 0; background: transparent; padding: 8px 14px; cursor: pointer; color: var(--ink-2); border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .legend-note { font-size: 0.85rem; color: var(--muted); }
+  table.res th.sortable { cursor: pointer; user-select: none; }
+  table.res th.sortable:hover { color: var(--accent); }
+  table.res th .metric { display: block; font-size: 0.7rem; text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+  table.res td.model { font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 0.68rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  td.cell { min-width: 120px; position: relative; white-space: nowrap; }
+  .cell .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cell .ci { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .cell .bar { height: 4px; border-radius: 2px; background: var(--line); margin-top: 5px; overflow: hidden; }
+  .cell .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); opacity: 0.55; }
+  .cell.best .v { color: var(--accent); }
+  .cell.best .bar i { opacity: 1; }
+  .setting-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  td.avg { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  tr.code-sep td { border-top: 2px solid var(--ink-2); }
 
-  /* ---------- Related paper ---------- */
-  .followup {
-    display: block; max-width: 820px; margin: 0 auto;
-    border: 1px solid var(--line); border-left: 4px solid var(--brand);
-    border-radius: var(--radius); padding: 24px 26px; background: var(--bg-soft);
-    color: inherit;
-  }
-  .fw-kicker {
-    display: inline-block; padding: 3px 11px; border-radius: 999px;
-    font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
-    background: rgba(43,80,214,0.10); color: var(--brand-dark); margin-bottom: 12px;
-  }
-  .followup h3 { margin: 0 0 4px; font-size: 1.22rem; letter-spacing: -0.01em; }
-  .fw-authors { margin: 0 0 14px; color: var(--ink-soft); font-size: 0.98rem; }
-  .fw-abstract { margin: 0; font-size: 1.0rem; color: #2b313b; }
-  .fw-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-  .fw-link {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 8px 16px; border-radius: 999px;
-    font-weight: 700; font-size: 0.92rem; color: var(--brand);
-    background: #fff; border: 1px solid var(--line);
-    transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
-  }
-  .fw-link:hover {
-    text-decoration: none; transform: translateY(-1px);
-    border-color: var(--brand); box-shadow: 0 4px 14px rgba(43,80,214,0.15);
-  }
-  .fw-link svg { width: 15px; height: 15px; fill: currentColor; }
+  /* findings */
+  .finding { border-left: 3px solid var(--accent); }
+  .finding .big { font-size: 1.6rem; font-weight: 800; color: var(--accent); letter-spacing: -0.02em; }
 
-  /* ---------- Figure block (Figure 2) ---------- */
-  .figblock { max-width: 880px; margin: 0 auto; text-align: center; }
-  .figblock .legend-img { width: 70%; max-width: 560px; height: auto; margin: 0 auto 10px; display: block; }
-  .figblock .panel-label { font-weight: 700; font-size: 0.98rem; margin: 18px 0 8px; }
-  .figblock .panel {
-    width: 100%; height: auto; display: block;
-    border: 1px solid var(--line); border-radius: var(--radius);
-    box-shadow: 0 6px 24px rgba(20,30,60,0.07);
-  }
+  /* versions */
+  .vcompare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0 24px; }
+  .vcard { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; }
+  .vcard.current { border: 2px solid var(--accent); }
+  .vcard h3 { margin: 0 0 2px; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+  .vcard .sub { color: var(--muted); font-size: 0.86rem; margin-bottom: 12px; }
+  .vcard dl { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; margin: 0; font-size: 0.92rem; }
+  .vcard dt { color: var(--muted); }
+  .vcard dd { margin: 0; }
+  .changes { margin: 0; padding-left: 20px; }
+  .changes li { margin-bottom: 8px; }
+  pre.code { background: #0f1220; color: #e6e8f2; border-radius: var(--radius); padding: 16px 18px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; margin: 0; }
+  pre.code .c { color: #8a92ad; }
+  .delta-neg { color: #b4472f; } .delta-pos { color: #1b7f5f; }
 
-  /* ---------- Key findings ---------- */
-  .findings { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-  .finding {
-    background: var(--bg-soft); border: 1px solid var(--line); border-left: 4px solid var(--brand);
-    border-radius: var(--radius); padding: 20px 22px;
-  }
-  .finding h3 { margin: 0 0 6px; font-size: 1.05rem; }
-  .finding p { margin: 0; color: var(--ink-soft); font-size: 0.96rem; }
+  /* related */
+  .related { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }
 
-  /* ---------- Results table ---------- */
-  .table-wrap { text-align: center; }
-  .results { font-size: 0.86rem; width: auto; margin: 0 auto; display: inline-table; }
-  .results th, .results td { padding: 7px 12px; border-bottom: 1px solid var(--line); }
-  .results thead th { text-align: center; background: var(--bg-soft); }
-  .results .grouphead th { font-size: 0.78rem; letter-spacing: 0.02em; color: var(--ink-soft); }
-  .results td.val { text-align: center; font-variant-numeric: tabular-nums; }
-  .results .model { font-weight: 700; white-space: nowrap; vertical-align: middle; border-right: 1px solid var(--line); text-align: left; }
-  .results .setting { color: var(--ink-soft); white-space: nowrap; text-align: left; }
-  .results tr.grp td, .results tr.grp th { border-top: 2px solid #d4d8de; }
-  .results strong { color: var(--brand-dark); }
-  .results td.best { background: rgba(43,80,214,0.08); }
+  /* bib */
+  .bib { position: relative; }
+  .copy-btn { position: absolute; top: 10px; right: 10px; font: inherit; font-size: 0.8rem; font-weight: 600; background: #2a3050; color: #fff; border: 0; border-radius: 7px; padding: 5px 12px; cursor: pointer; }
+  .copy-btn:hover { background: var(--accent); }
 
-  /* ---------- BibTeX ---------- */
-  .bib {
-    position: relative; background: #0f1217; color: #e6e9ef;
-    border-radius: var(--radius); padding: 20px 22px; overflow-x: auto;
-    font-size: 0.9rem; line-height: 1.55;
-  }
-  .bib pre { margin: 0; white-space: pre; }
-  .copy-btn {
-    position: absolute; top: 12px; right: 12px;
-    background: rgba(255,255,255,0.10); color: #e6e9ef; border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; cursor: pointer; font-weight: 600;
-  }
-  .copy-btn:hover { background: rgba(255,255,255,0.18); }
+  footer { padding: 34px 0 48px; color: var(--muted); font-size: 0.88rem; text-align: center; border-top: 1px solid var(--line); }
 
-  footer { text-align: center; color: var(--ink-soft); font-size: 0.9rem; padding: 36px 24px 56px; border-top: 1px solid var(--line); }
 
-  @media (max-width: 760px) {
-    .cards, .modes, .findings { grid-template-columns: 1fr; }
-    section { padding: 44px 0; }
+  /* v1 vs v2 dataset cards */
+  .dlegend { display: flex; gap: 18px; font-size: 0.85rem; color: var(--muted); margin: 4px 0 12px; }
+  .dlegend i { display: inline-block; width: 22px; height: 8px; border-radius: 4px; margin-right: 7px; vertical-align: 1px; }
+  .dlegend .b1, .dbars .b1 { background: #c9cdd8; }
+  .dlegend .b2, .dbars .b2 { background: var(--accent); }
+  .dgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .dcard { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; transition: box-shadow .15s, transform .15s; }
+  .dcard:hover { box-shadow: 0 8px 24px rgba(20, 22, 31, 0.08); transform: translateY(-2px); }
+  .dhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .dname { font-weight: 800; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .dbadge { font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .dbadge.same { background: var(--bg-soft); color: var(--muted); border: 1px solid var(--line); }
+  .dbadge.down { background: #fdecea; color: #b4472f; }
+  .dbadge.up { background: #e6f6ef; color: #1b7f5f; }
+  .dbadge.total { background: rgba(255,255,255,0.15); color: #fff; }
+  .drow { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 10px; }
+  .dlbl { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .dbars { display: flex; flex-direction: column; gap: 3px; }
+  .dbars i { display: block; height: 7px; border-radius: 4px; min-width: 3px; }
+  .dnum { font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
+  .dnum b { color: var(--ink); }
+  .dnum .arrow { color: var(--muted); margin: 0 2px; }
+  .dnote { margin: 2px 0 0; font-size: 0.86rem; color: var(--ink-2); line-height: 1.5; }
+  .dcard.total { background: linear-gradient(135deg, #1c2160, #3b4cca); border-color: transparent; color: #fff; }
+  .dcard.total .dlbl, .dcard.total .dnum, .dcard.total .dnote, .dcard.total .dnum .arrow { color: rgba(255,255,255,0.8); }
+  .dcard.total .dnum b { color: #fff; }
+  .dcard.total .dbars .b1 { background: rgba(255,255,255,0.35); }
+  .dcard.total .dbars .b2 { background: #ffd166; }
+  @media (max-width: 860px) { .dgrid { grid-template-columns: 1fr; } }
+
+  /* HTML figures */
+  .chart { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 14px; overflow-x: auto; }
+  .chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 0.85rem; color: var(--ink-2); margin-bottom: 14px; }
+  .chart-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .chart-legend i.dot { border-radius: 50%; width: 10px; height: 10px; }
+  .chart-legend i.ln { width: 18px; height: 0; border-top: 2px dashed var(--muted); border-radius: 0; vertical-align: 3px; }
+  .hatch { background: repeating-linear-gradient(135deg, #fff 0 3px, #d68fb8 3px 4.5px); box-shadow: inset 0 0 0 1px #d68fb8; }
+  .f2 { display: grid; grid-template-columns: 150px repeat(5, minmax(110px, 1fr)); min-width: 760px; font-size: 0.85rem; }
+  .f2 .hd { text-align: center; font-weight: 700; padding-bottom: 6px; }
+  .f2 .hd span { display: block; font-weight: 500; font-size: 0.75rem; color: var(--muted); }
+  .f2 .mn { display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; color: var(--ink-2); border-top: 1px solid var(--line); white-space: nowrap; }
+  .f2 .pc { position: relative; height: 46px; margin: 0 6px; border-top: 1px solid var(--line); background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+  .f2 .sep { border-top: 2px solid var(--ink-2); }
+  .f2 .chance { position: absolute; top: 0; bottom: 0; border-left: 1.5px dashed var(--muted); }
+  .f2 .ci { position: absolute; height: 2px; transform: translateY(-1px); border-radius: 1px; }
+  .f2 .pt { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-4px, -4px); }
+  .f2 .ax { position: relative; height: 18px; margin: 0 6px; border-top: 1px solid var(--ink-2); font-size: 0.72rem; color: var(--muted); }
+  .f2 .ax span { position: absolute; top: 2px; transform: translateX(-50%); }
+  .f3 { display: grid; grid-template-columns: 90px repeat(6, minmax(92px, 1fr)); gap: 0 10px; min-width: 720px; font-size: 0.82rem; }
+  .f3 .hd { text-align: center; font-weight: 700; padding-bottom: 6px; line-height: 1.25; }
+  .f3 .dn { display: flex; align-items: center; justify-content: flex-end; color: var(--ink-2); font-weight: 600; text-align: right; }
+  .f3 .fc { display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 92px; padding: 6px 0; border-bottom: 1px solid var(--ink-2); }
+  .f3 .fb { width: 18px; height: 80px; display: flex; flex-direction: column-reverse; }
+  .f3 .fb i { display: block; width: 100%; }
+  .f3 .w { background: #d68fb8; }
+  .chart-legend button.lg { font: inherit; font-size: 0.85rem; color: var(--ink-2); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .chart-legend button.lg:hover { border-color: var(--ink-2); }
+  .chart-legend button.lg[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through; }
+  .chart-top { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .chart-top .chart-legend { margin: 0; justify-content: flex-start; }
+  .chart-hint { font-size: 0.8rem; color: var(--muted); }
+  .f2 .mn, .f2 .pc { transition: background-color .12s; }
+  .f2 .hl { background-color: var(--accent-soft) !important; }
+  .f2 .mn.hl { color: var(--ink); font-weight: 600; }
+  .f2 .pt, .f2 .ci { transition: opacity .15s; cursor: pointer; }
+  .f2 .off { opacity: 0; pointer-events: none; }
+  .f2 .pt:hover { transform: translate(-5px, -5px); width: 10px; height: 10px; box-shadow: 0 0 0 2px #fff, 0 0 0 3px currentColor; }
+  .f3 .fb { cursor: pointer; transition: opacity .12s; }
+  .f3:hover .fb { opacity: 0.55; }
+  .f3 .fb:hover { opacity: 1; }
+  .f3.all { grid-template-columns: 84px repeat(12, minmax(58px, 1fr)); gap: 0 6px; min-width: 900px; font-size: 0.74rem; }
+  .f3.all .fb { width: 12px; }
+  .f3.all .fc { gap: 4px; }
+  .f3 .hd.code { color: var(--muted); }
+  #tip { position: fixed; z-index: 50; pointer-events: none; background: #14161f; color: #fff; font-size: 0.8rem; line-height: 1.45; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.2); max-width: 260px; opacity: 0; transition: opacity .1s; }
+  #tip.on { opacity: 1; }
+  #tip b { font-weight: 700; }
+  #tip .row { display: flex; align-items: center; gap: 6px; }
+  #tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .grid3, .grid2, .vcompare, .related { grid-template-columns: 1fr; }
+    nav.top .links { display: none; }
   }
 </style>
 </head>
 <body>
 
-<!-- ================= HERO ================= -->
-<header class="hero">
+<nav class="top" aria-label="Sections">
   <div class="wrap">
+    <a class="brand" href="#top">Deontic<span>Bench</span></a>
+    <span class="venue">AAAI 2027</span>
+    <a class="ver" href="#versions" title="What changed in v2.0">v2.0</a>
+    <div class="links">
+      <a href="#overview">Overview</a>
+      <a href="#dataset">Dataset</a>
+      <a href="#results">Results</a>
+      <a href="#versions">v1 vs v2</a>
+      <a href="#citation">Citation</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="venue-banner" role="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.26L21.8 9l-5.1 4.7L18 20.6 12 17.3 6 20.6l1.3-6.9L2.2 9l6.9-.74z"/></svg>
+      <span class="vt">Accepted to AAAI 2027 <span>· Main Technical Track</span></span>
+    </div>
     <h1>DeonticBench</h1>
     <p class="tagline">A Benchmark for Reasoning over Rules</p>
-
+    <div class="badges"><span class="badge">Dataset v2.0 · December 2026</span></div>
     <p class="authors">
       <a href="https://guangyaodou.github.io/" target="_blank" rel="noopener">Guangyao Dou</a><sup>1</sup>,
-      Luis Brena<sup>1</sup>,
-      Akhil Deo<sup>1</sup>,
-      William Jurayj<sup>1</sup>,
-      Jingyu Zhang<sup>1</sup>,
-      Nils Holzenberger<sup>2</sup>,
+      Luis Brena<sup>1</sup>, Akhil Deo<sup>1</sup>, William Jurayj<sup>1</sup>, Jingyu Zhang<sup>1</sup>,
+      Andrew Blair-Stanek<sup>1</sup>, Nils Holzenberger<sup>2</sup>,
       <a href="https://www.cs.jhu.edu/~vandurme/" target="_blank" rel="noopener">Benjamin Van Durme</a><sup>1</sup>
     </p>
-    <p class="affil"><sup>1</sup>Johns Hopkins University &nbsp;&middot;&nbsp; <sup>2</sup>Télécom Paris</p>
-
+    <p class="affil"><sup>1</sup>Johns Hopkins University &nbsp;·&nbsp; <sup>2</sup>Télécom Paris, Institut Polytechnique de Paris</p>
     <div class="btn-row">
-      <a class="btn" href="https://arxiv.org/abs/2604.04443" target="_blank" rel="noopener">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm8 1.5V8h4.5L14 3.5zM8 12h8v1.6H8V12zm0 3.4h8V17H8v-1.6zm0-6.8h4v1.6H8V8.6z"/></svg>
-        Paper
+      <a class="btn primary" href="https://arxiv.org/abs/2604.04443" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm8 1.5V8h4.5L14 3.5zM8 12h8v1.6H8V12zm0 3.4h8V17H8v-1.6zm0-6.8h4v1.6H8V8.6z"/></svg>
+        Paper (arXiv)
       </a>
-      <a class="btn alt" href="https://github.com/guangyaodou/DeonticBench" target="_blank" rel="noopener">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
+      <a class="btn" href="https://github.com/guangyaodou/DeonticBench" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
         Code
       </a>
-      <a class="btn alt" href="https://huggingface.co/datasets/gydou/DeonticBench" target="_blank" rel="noopener">
-        <img class="btn-logo" src="assets/hf-logo.png" width="18" height="18" alt="Hugging Face logo" />
-        Hugging Face
+      <a class="btn" href="https://huggingface.co/datasets/gydou/DeonticBench" target="_blank" rel="noopener">
+        <img src="assets/hf-logo.png" alt="" /> Dataset
       </a>
-      <a class="btn alt" href="https://uscis-aao-stats-ui-215c824fe945.herokuapp.com/" target="_blank" rel="noopener">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3zm10 0h8v5h-8V3zM3 13h8v8H3v-8zm10 3h8v5h-8v-5z"/></svg>
+      <a class="btn" href="https://deonticbench-annotations-314d9e7e9dc2.herokuapp.com/" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3zm10 0h8v5h-8V3zM3 13h8v8H3v-8zm10 3h8v5h-8v-5z"/></svg>
         USCIS Dashboard
       </a>
+    </div>
+    <div class="notice" role="note">
+      <span class="ico" aria-hidden="true">i</span>
+      <div>
+        <strong>This page describes DeonticBench v2.0</strong>, the default on GitHub and Hugging Face.
+        v2.0 re-audits every case, changes the dataset sizes, and makes USCIS-AAO a three-label task, so
+        <strong>scores on v1.0 and v2.0 are not comparable</strong>. Always state the version you evaluate on.
+        v1.0 stays available: <a href="#versions">see what changed and how to load v1.0</a>.
+      </div>
     </div>
   </div>
 </header>
 
-<!-- ================= TEASER ================= -->
-<section class="teaser">
+<section id="overview">
   <div class="wrap">
-    <img src="assets/teaser.png" alt="Overview of a DeonticBench instance in the symbolic setting." />
-    <p class="caption">
-      <strong>Figure 1.</strong> Walkthrough of a DeonticBench instance in the symbolic setting.
-      (1) Given the full problem context, the model performs deontic reasoning to identify and apply the relevant rules.
-      (2) The LLM translates the problem into Prolog code.
-      (3) The generated Prolog is executed by the SWI-Prolog solver.
-      The illustrated example is a 2017 tax-liability case.
-    </p>
+    <figure>
+      <img src="assets/teaser.png" alt="Walkthrough of a DeonticBench instance: rules and case facts are translated by an LLM into Prolog, which SWI-Prolog executes to answer how much tax Alice owes in 2017." />
+      <figcaption><strong>Figure 1.</strong> A DeonticBench instance in the symbolic setting. (1) Given the full problem context, the model identifies and applies the relevant rules. (2) It translates the problem into Prolog. (3) SWI-Prolog executes the program. The example is a 2017 tax-liability case.</figcaption>
+    </figure>
+
+    <div class="stats">
+      <div class="stat"><div class="n">1,942</div><div class="l">audited tasks</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">real-world domains</div></div>
+      <div class="stat"><div class="n">276</div><div class="l">hard-split tasks</div></div>
+      <div class="stat"><div class="n">3</div><div class="l">prompting strategies</div></div>
+      <div class="stat"><div class="n">12</div><div class="l">models evaluated</div></div>
+    </div>
   </div>
 </section>
 
-<!-- ================= ABSTRACT ================= -->
-<section class="abstract">
-  <div class="wrap">
-    <h2>Abstract</h2>
+<section class="alt">
+  <div class="wrap narrow">
+    <div class="kicker">Abstract</div>
+    <h2>Reasoning over real-world rules</h2>
     <p>
-      <strong>DeonticBench</strong> is a benchmark for evaluating LLMs on <em>deontic reasoning</em> over real-world
-      legal and regulatory statutes. Given case facts and statutory rules, models must derive legally correct
-      answers — either by generating executable Prolog programs (few-shot or zero-shot) or by answering directly
-      in natural language. It spans five domains — U.S. federal income tax, airline baggage policies, state housing
-      and eviction law, and USCIS immigration appeals — and ships with verified reference Prolog programs for every
-      case, enabling rigorous, executable evaluation of rule-following beyond surface-level pattern matching.
+      Reasoning with complex, context-specific rules remains challenging for large language models (LLMs). In legal
+      and policy settings, this manifests as <em>deontic reasoning</em>: applying explicit rules to case-specific facts
+      to answer questions directly or indirectly regarding obligations, permissions, and prohibitions.
+      <strong>DeonticBench</strong> is a benchmark of 1,942 tasks across U.S. federal taxes, airline baggage policies,
+      U.S. immigration administration, and U.S. state housing law. It supports both direct deontic reasoning in natural
+      language and an optional solver-based workflow, in which models translate statutes and case facts into executable
+      Prolog, producing a formal problem representation and an explicit execution trace. We release reference Prolog
+      programs for all instances.
+    </p>
+    <p>
+      Across frontier LLMs and coding models, the best hard-subset performance reaches only <strong>74.4% accuracy</strong>
+      on numerical tax reasoning and <strong>72.6 macro-F1</strong> on state housing law. Supervised fine-tuning and
+      reinforcement learning for symbolic program generation do not improve on the base model, so better training
+      methods for deontic reasoning are still needed.
     </p>
   </div>
 </section>
 
-<!-- ================= HIGHLIGHTS ================= -->
-<section>
+<section id="dataset">
   <div class="wrap">
-    <h2>At a Glance</h2>
-    <div class="cards">
-      <div class="card">
-        <div class="num">5</div>
-        <h3>Real-world domains</h3>
-        <p>Tax, airline, housing, and immigration law — drawn from actual statutes and case records.</p>
-      </div>
-      <div class="card">
-        <div class="num">3</div>
-        <h3>Solving modes</h3>
-        <p>Few-shot Prolog, zero-shot Prolog, and direct natural-language answering.</p>
-      </div>
-      <div class="card">
-        <div class="num">6,232</div>
-        <h3>Verified tasks</h3>
-        <p>Each with a ground-truth label and a reference Prolog program for every instance.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= DATASET TABLE ================= -->
-<section>
-  <div class="wrap">
-    <h2>Dataset</h2>
+    <div class="kicker">Dataset · v2.0</div>
+    <h2>Five datasets, four domains</h2>
+    <p class="lead">The four domains are U.S. federal tax, airline baggage policies, U.S. state housing law, and U.S. immigration appeals. The tax domain, built on SARA, has two datasets: <strong>SARA Numeric</strong> asks for the tax owed, and <strong>SARA Binary</strong> asks whether a statute-grounded claim follows from the rules and case facts. The other three domains have one dataset each.</p>
+    <p class="lead">Every case pairs rules, case facts, and a question with a gold answer and a reference Prolog program.
+      The <strong>hard</strong> split is the evaluation set used in the paper; <strong>whole</strong> contains all released cases.
+      Domain names link to the source datasets; USCIS-AAO is introduced in this work.</p>
     <div class="table-wrap">
-      <table class="dataset">
+      <table>
         <thead>
-          <tr>
-            <th>Domain</th>
-            <th>Description</th>
-            <th>Label</th>
-            <th class="num">Hard</th>
-            <th class="num">Whole</th>
-          </tr>
+          <tr><th>Dataset</th><th>Domain</th><th>Answer</th><th>Metric</th><th class="num">Hard</th><th class="num">Whole</th></tr>
         </thead>
         <tbody>
-          <tr><td class="dom"><a href="https://nlp.jhu.edu/law/sara/" target="_blank" rel="noopener">SARA Numeric</a></td><td class="desc">U.S. federal income tax (§1, §2, §63, §151, §152, …)</td><td>Integer (tax owed, $)</td><td class="num">35</td><td class="num">100</td></tr>
-          <tr><td class="dom"><a href="https://nlp.jhu.edu/law/sara/" target="_blank" rel="noopener">SARA Binary</a></td><td class="desc">Entailment / contradiction over individual tax statute clauses</td><td><code>0</code> / <code>1</code></td><td class="num">30</td><td class="num">276</td></tr>
-          <tr><td class="dom"><a href="https://github.com/skyriver-2000/RuleArena" target="_blank" rel="noopener">Airline</a></td><td class="desc">Airline baggage fee policies</td><td>Integer (total cost, $)</td><td class="num">80</td><td class="num">300</td></tr>
-          <tr><td class="dom"><a href="https://reglab.github.io/legal-rag-benchmarks/" target="_blank" rel="noopener">Housing</a></td><td class="desc">U.S. state housing and eviction law (50 states)</td><td><code>"yes"</code> / <code>"no"</code></td><td class="num">78</td><td class="num">5314</td></tr>
-          <tr><td class="dom">USCIS-AAO</td><td class="desc">USCIS Administrative Appeals Office immigration cases</td><td><code>"Accepted"</code> / <code>"Dismissed"</code></td><td class="num">28</td><td class="num">242</td></tr>
+          <tr><td class="ds-name"><a href="https://nlp.jhu.edu/law/sara/" target="_blank" rel="noopener">SARA Numeric</a></td><td>U.S. federal tax: compute the tax owed</td><td>Tax owed ($)</td><td class="nw">Accuracy (±$1)</td><td class="num">35</td><td class="num">100</td></tr>
+          <tr><td class="ds-name"><a href="https://nlp.jhu.edu/law/sara/" target="_blank" rel="noopener">SARA Binary</a></td><td>U.S. federal tax: does a statute-grounded claim follow?</td><td><code>0</code> / <code>1</code></td><td>Macro-F1</td><td class="num">30</td><td class="num">276</td></tr>
+          <tr><td class="ds-name"><a href="https://github.com/skyriver-2000/RuleArena" target="_blank" rel="noopener">Airline</a></td><td>Airline baggage fee policies</td><td>Total cost ($)</td><td class="nw">Accuracy (±$1)</td><td class="num">80</td><td class="num">300</td></tr>
+          <tr><td class="ds-name"><a href="https://reglab.github.io/legal-rag-benchmarks/" target="_blank" rel="noopener">Housing</a></td><td>U.S. state housing &amp; eviction law</td><td><code>yes</code> / <code>no</code></td><td>Macro-F1</td><td class="num">70</td><td class="num">759</td></tr>
+          <tr><td class="ds-name">USCIS-AAO</td><td>Immigration appeals (Administrative Appeals Office)</td><td>Accepted / Dismissed / Remanded</td><td>Macro-F1</td><td class="num">61</td><td class="num">507</td></tr>
+          <tr><td class="ds-name">Total</td><td></td><td></td><td></td><td class="num"><strong>276</strong></td><td class="num"><strong>1,942</strong></td></tr>
         </tbody>
       </table>
     </div>
-    <p class="caption" style="text-align:center;">
-      Each split is available on
-      <a href="https://huggingface.co/datasets/gydou/DeonticBench" target="_blank" rel="noopener">Hugging Face</a>.
-      Every entry contains a natural-language question, a ground-truth label, and a verified
-      <code>reference_prolog</code> program encoding the applicable rules and case facts.
-      Domain names link to their original source datasets; USCIS-AAO is introduced in this work.
-    </p>
-  </div>
-</section>
+    <p class="small muted" style="margin-top:10px">Each USCIS-AAO case is marked as <em>determinate</em> or <em>open-texture</em>. In a determinate case, the label follows from the supplied rules and facts; an open-texture case calls for a discretionary judgment. See the <a href="https://arxiv.org/html/2604.04443v2#A1.SS3.SSS0.Px4" target="_blank" rel="noopener">open-texture cases paragraph in Appendix A.3</a> of the paper for the definitions and counts. We recommend reporting both classes separately as well as overall.</p>
 
-<!-- ================= MODES ================= -->
-<section>
-  <div class="wrap">
-    <h2>Three Solving Modes</h2>
-    <div class="modes">
-      <div class="mode">
-        <span class="pill">few-shot</span>
-        <h3>Few-shot Prolog</h3>
-        <p>The model is given the statute text and 1–2 worked Prolog examples, then writes Prolog for the new case.</p>
-      </div>
-      <div class="mode">
-        <span class="pill">zero-shot</span>
-        <h3>Zero-shot Prolog</h3>
-        <p>The model writes Prolog with only the statute text — no worked examples to imitate.</p>
-      </div>
-      <div class="mode">
-        <span class="pill">direct</span>
-        <h3>Direct answer</h3>
-        <p>The model answers the question in natural language, with no symbolic intermediate representation.</p>
-      </div>
+    <h3 style="margin:36px 0 14px">Three prompting strategies</h3>
+    <p class="small muted" style="margin:-6px 0 14px">See <a href="https://arxiv.org/html/2604.04443v2#Sx3.SSx1" target="_blank" rel="noopener">Prompting Strategies</a> in the paper and <a href="https://arxiv.org/html/2604.04443v2#A5" target="_blank" rel="noopener">Appendix E</a> for the prompt templates.</p>
+    <div class="grid3">
+      <div class="card"><span class="pill few">few-shot</span><h3>Few-shot Prolog</h3><p>The model sees the rules and worked Prolog examples (two for Airline, one elsewhere, none from a hard set), then writes Prolog for the new case.</p></div>
+      <div class="card"><span class="pill zero">zero-shot</span><h3>Zero-shot Prolog</h3><p>The model writes an executable Prolog program from the rules and case facts, with no worked examples.</p></div>
+      <div class="card"><span class="pill direct">direct</span><h3>Direct answer</h3><p>The model answers in natural language, with no symbolic intermediate representation.</p></div>
     </div>
   </div>
 </section>
 
-<!-- ================= KEY FINDINGS ================= -->
-<section>
+<section class="alt" id="results">
   <div class="wrap">
-    <h2>Key Findings</h2>
-    <div class="findings">
-      <div class="finding">
-        <h3>Reasoning over rules is hard for every model</h3>
-        <p>On the hard subsets, even the best configuration reaches only <strong>44.4% accuracy on SARA Numeric</strong> and <strong>~47 macro-F1 on Housing</strong>. No single model leads across all five domains, and bootstrap confidence intervals stay wide.</p>
+    <div class="kicker">Results · v2.0 hard split</div>
+    <h2>Main results</h2>
+    <p class="lead">Twelve models, two generations per case, medium reasoning effort (high for GLM-5.2), 65,536-token output cap.
+      Scores are bootstrap means with 95% confidence intervals; abstentions (e.g., Prolog that does not run) count as incorrect.
+      Click a column to sort. Details: <a href="https://arxiv.org/html/2604.04443v2#Sx3" target="_blank" rel="noopener">Experimental Setup</a> and <a href="https://arxiv.org/html/2604.04443v2#A3.SS1" target="_blank" rel="noopener">Appendix C.1</a> (metrics and bootstrap).</p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Prompting strategy">
+        <button type="button" data-setting="Few-Shot" aria-pressed="true">Few-shot Prolog</button>
+        <button type="button" data-setting="Zero-Shot" aria-pressed="false">Zero-shot Prolog</button>
+        <button type="button" data-setting="Direct" aria-pressed="false">Direct</button>
+        <button type="button" data-setting="Best" aria-pressed="false">Best of three</button>
       </div>
-      <div class="finding">
-        <h3>A clear frontier vs. open-source gap</h3>
-        <p>Open-source models lag in few- and zero-shot Prolog and are highly prompt-sensitive — Qwen3-235B jumps from near-random <strong>0.7 → 32.1</strong> on SARA Numeric between few-shot and direct prompting. The gap narrows on binary tasks.</p>
-      </div>
-      <div class="finding">
-        <h3>Failure modes are domain-dependent</h3>
-        <p>Legal domains (Housing, USCIS-AAO) are bottlenecked by <strong>rule selection</strong>; SARA tasks by <strong>fact extraction</strong>; Airline by <strong>arithmetic precision</strong>. Most errors are confident wrong answers, not abstentions.</p>
-      </div>
-      <div class="finding">
-        <h3>Training helps, but not enough</h3>
-        <p>SFT and RL (DPO, Dr.&nbsp;GRPO) improve Prolog quality and binary-task accuracy, but current RL methods still fail to reliably solve precise numeric reasoning. Robust, executable rule reasoning remains open.</p>
-      </div>
+      <span class="legend-note">Accuracy for SARA Num. and Airline; macro-F1 elsewhere. Highlighted = best in column.</span>
     </div>
-  </div>
-</section>
-
-<!-- ================= MAIN RESULTS ================= -->
-<section>
-  <div class="wrap">
-    <h2>Main Results</h2>
     <div class="table-wrap">
-      <table class="results">
-        <thead>
-          <tr class="grouphead">
-            <th colspan="2"></th>
-            <th colspan="2">Accuracy</th>
-            <th colspan="3">Macro F1</th>
-          </tr>
-          <tr>
-            <th>Model</th><th>Setting</th>
-            <th>SARA Num.</th><th>Airline</th>
-            <th>SARA Bin.</th><th>USCIS-AAO</th><th>Housing</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="grp"><td class="model" rowspan="3">GPT-4.1</td><td class="setting">Few-Shot</td><td class="val">23.7</td><td class="val">41.5</td><td class="val">39.1</td><td class="val">53.0</td><td class="val">46.6</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">6.7</td><td class="val">1.7</td><td class="val">40.5</td><td class="val">55.5</td><td class="val">44.7</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">18.8</td><td class="val">6.7</td><td class="val">30.3</td><td class="val">50.9</td><td class="val">20.2</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">O3</td><td class="setting">Few-Shot</td><td class="val">15.2</td><td class="val best"><strong>90.8</strong></td><td class="val">29.5</td><td class="val">49.4</td><td class="val">43.0</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val best"><strong>44.4</strong></td><td class="val">18.5</td><td class="val">32.3</td><td class="val">48.5</td><td class="val">39.6</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">33.5</td><td class="val">37.8</td><td class="val">59.5</td><td class="val">52.6</td><td class="val">20.8</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">GPT-5.1</td><td class="setting">Few-Shot</td><td class="val">33.1</td><td class="val">52.3</td><td class="val">28.7</td><td class="val">61.4</td><td class="val best"><strong>46.8</strong></td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">44.0</td><td class="val">40.2</td><td class="val">20.2</td><td class="val">65.9</td><td class="val">41.2</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">15.9</td><td class="val">28.4</td><td class="val">54.0</td><td class="val best"><strong>71.5</strong></td><td class="val">18.4</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">GPT-5.2</td><td class="setting">Few-Shot</td><td class="val">17.1</td><td class="val">77.9</td><td class="val">24.3</td><td class="val">37.6</td><td class="val">41.1</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">27.6</td><td class="val">2.5</td><td class="val">16.0</td><td class="val">51.5</td><td class="val">33.4</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">20.7</td><td class="val">29.9</td><td class="val">25.8</td><td class="val">58.3</td><td class="val">17.4</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">Kimi K2 Instruct</td><td class="setting">Few-Shot</td><td class="val">9.3</td><td class="val">42.6</td><td class="val">48.5</td><td class="val">38.2</td><td class="val">37.1</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">10.1</td><td class="val">0.0</td><td class="val">52.7</td><td class="val">43.4</td><td class="val">39.8</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">8.4</td><td class="val">0.9</td><td class="val">68.4</td><td class="val">51.8</td><td class="val">24.9</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">Claude Sonnet 4.5</td><td class="setting">Few-Shot</td><td class="val">21.6</td><td class="val">85.8</td><td class="val">28.7</td><td class="val">63.1</td><td class="val">42.9</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">21.9</td><td class="val">5.7</td><td class="val">43.9</td><td class="val">63.0</td><td class="val">45.0</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">41.2</td><td class="val">6.2</td><td class="val best"><strong>70.0</strong></td><td class="val">7.2</td><td class="val">32.1</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">Gemini 2.5 Flash</td><td class="setting">Few-Shot</td><td class="val">2.7</td><td class="val">28.4</td><td class="val">44.7</td><td class="val">31.8</td><td class="val">43.4</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">0.9</td><td class="val">0.6</td><td class="val">16.5</td><td class="val">33.4</td><td class="val">46.0</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">30.5</td><td class="val">18.1</td><td class="val">61.1</td><td class="val">45.9</td><td class="val">30.2</td></tr>
-
-          <tr class="grp"><td class="model" rowspan="3">Qwen3-235B</td><td class="setting">Few-Shot</td><td class="val">0.7</td><td class="val">22.9</td><td class="val">37.8</td><td class="val">24.4</td><td class="val">38.6</td></tr>
-          <tr><td class="setting">Zero-Shot</td><td class="val">8.7</td><td class="val">4.6</td><td class="val">27.2</td><td class="val">35.8</td><td class="val">43.5</td></tr>
-          <tr><td class="setting">Direct</td><td class="val">32.1</td><td class="val">12.8</td><td class="val">66.5</td><td class="val">53.1</td><td class="val">25.7</td></tr>
-        </tbody>
+      <table class="res" id="resTable">
+        <thead><tr id="resHead"></tr></thead>
+        <tbody id="resBody"></tbody>
       </table>
     </div>
-    <p class="caption" style="text-align:center;">
-      Results on the hard subsets. SARA Numeric and Airline report accuracy (±$1 tolerance);
-      SARA Binary, USCIS-AAO, and Housing report macro-F1. The best score per domain is
-      <strong>bolded</strong>. Values are means over <em>K</em> generations; 95% bootstrap
-      confidence intervals are reported in the
-      <a href="https://github.com/guangyaodou/DeonticBench" target="_blank" rel="noopener">paper</a>.
-    </p>
-  </div>
-</section>
+    <p class="small muted" style="margin-top:10px">Models below the line are code-specialized; "open" marks open-weight models. Mean is the unweighted mean of the five domains (not reported in the paper).
+      In "Best of three", each cell shows the best of the three prompting strategies, with a dot for the strategy:
+      <span class="setting-dot" style="background:var(--few)"></span>few-shot
+      <span class="setting-dot" style="background:var(--zero);margin-left:8px"></span>zero-shot
+      <span class="setting-dot" style="background:var(--direct);margin-left:8px"></span>direct.</p>
 
-<!-- ================= FIGURE 2: PERFORMANCE DECOMPOSITION ================= -->
-<section>
-  <div class="wrap">
-    <h2>Performance Decomposition</h2>
-    <div class="figblock">
-      <img class="legend-img" src="assets/fig2_legend.png" alt="Legend: correct, incorrect, and abstention." />
-      <div class="panel-label">SARA Numeric</div>
-      <img class="panel" src="assets/fig2_sara_numeric.png" alt="Performance decomposition for SARA Numeric: correct, incorrect, and abstention rates per model and prompting strategy." />
-      <div class="panel-label">Airline</div>
-      <img class="panel" src="assets/fig2_airline.png" alt="Performance decomposition for Airline: correct, incorrect, and abstention rates per model and prompting strategy." />
+    <div class="grid2" style="margin-top:36px">
+      <div class="card finding"><div class="big">74.4 / 72.6</div><h3>Tax and housing law stay hard</h3><p>Few-shot Prolog nearly solves Airline, but SARA Numeric and Housing peak at 74.4% accuracy (Claude Opus 5) and 72.6 macro-F1 (Gemini 3.8 Flash). On Housing, half of the configurations are not significantly above chance.</p></div>
+      <div class="card finding"><div class="big">88.2 vs 60.5</div><h3>No prompting strategy wins everywhere</h3><p>On SARA Binary, direct answering averages 88.2 macro-F1 against 60.5 for few-shot and 66.5 for zero-shot Prolog. Prolog raises abstention; direct answering almost never abstains.</p></div>
+      <div class="card finding"><div class="big">84%</div><h3>Most errors are wrong rules</h3><p>In Prolog programs that run but give a wrong answer, applying the wrong provision or misreading a condition accounts for 84% of errors, and 88–98% in Housing and USCIS-AAO.</p></div>
+      <div class="card finding"><div class="big">2.5–6.0</div><h3>Open-weight models are close behind</h3><p>The best open-weight model trails the best closed model by 2.5–6.0 points per domain, with overlapping 95% intervals. Post-training (SFT, DPO, Dr.&nbsp;GRPO) does not improve on the base Qwen3-30B-A3B model.</p></div>
     </div>
-    <p class="caption" style="text-align:center;">
-      <strong>Figure 2.</strong> Performance decomposition for SARA Numeric and Airline. Each model
-      shows three bars (left to right: Direct, Zero-Shot, Few-Shot), split into correct, incorrect,
-      and abstention rates. A large fraction of errors are confident <em>incorrect</em> answers rather
-      than abstentions. Prolog solving raises abstention, while direct prompting trades it for more
-      wrong answers, reflecting a trade-off between coverage and reliability.
-    </p>
+
+    <figure style="margin-top:40px">
+      <div class="chart" role="img" aria-label="Dot plot of results for twelve models on five domains under few-shot, zero-shot, and direct prompting, with 95% bootstrap confidence intervals."><div class="chart-top"><div class="chart-legend" id="leg2"><button type="button" class="lg" id="lg-direct" data-k="Direct" aria-pressed="true"><i class="dot" style="background:var(--direct)"></i>Direct</button><button type="button" class="lg" id="lg-zero" data-k="Zero-Shot" aria-pressed="true"><i class="dot" style="background:var(--zero)"></i>Zero-shot</button><button type="button" class="lg" id="lg-few" data-k="Few-Shot" aria-pressed="true"><i class="dot" style="background:var(--few)"></i>Few-shot</button><span><i class="ln"></i>Chance</span></div><span class="chart-hint">Click a strategy to show or hide it · hover for values</span></div><div class="f2" id="fig2"></div></div>
+      <figcaption><strong>Figure 2.</strong> Main results with 95% bootstrap confidence intervals. Dashed lines mark chance, the expected macro-F1 of a uniform-random classifier over each split's label distribution. The two models below the thick line are code-specialized. Hover over a point for its value and interval; use the legend to compare strategies.</figcaption>
+    </figure>
+    <figure style="margin-top:32px">
+      <div class="chart" role="img" aria-label="Stacked bars showing the share of correct, wrong, and abstained answers for six models in five domains under direct, zero-shot, and few-shot prompting."><div class="chart-top"><div class="chart-legend"><span><i style="background:var(--direct)"></i>Correct, direct</span><span><i style="background:var(--zero)"></i>Correct, zero-shot</span><span><i style="background:var(--few)"></i>Correct, few-shot</span><span><i class="w" style="background:#d68fb8"></i>Wrong</span><span><i class="hatch"></i>Abstain</span></div><div class="seg" role="group" aria-label="Models shown"><button type="button" id="f3-six" aria-pressed="true">6 models (paper)</button><button type="button" id="f3-all" aria-pressed="false">All 12 models</button></div></div><div class="f3" id="fig3"></div></div>
+      <figcaption><strong>Figure 3.</strong> How six models fail. Each cell shows direct, zero-shot, and few-shot bars, left to right, split into correct (colored by setting), wrong (solid pink), and abstain (hatched). Hover over a bar for its shares, or switch to all twelve models. On USCIS-AAO and Housing, most errors are confident wrong answers rather than abstentions.</figcaption>
+    </figure>
   </div>
 </section>
 
-<!-- ================= RELATED PAPER ================= -->
-<section>
+<section id="versions">
   <div class="wrap">
-    <h2>Related Paper</h2>
-    <div class="followup">
-      <span class="fw-kicker">Built on DeonticBench</span>
-      <h3>DAR: Deontic Reasoning with Agentic Harnesses</h3>
-      <p class="fw-authors">Guangyao Dou, William Jurayj, Nils Holzenberger, Benjamin Van Durme</p>
-      <p class="fw-abstract">
-        A key challenge for LLM-based deontic reasoning is that the relevant ruleset can be long and
-        heavily cross-referenced, so models may fail to locate the rules needed for a particular step.
-        <strong>Deontic Agentic Reasoning (DAR)</strong> places the statute as a file in a harness environment
-        and lets the model examine it on demand with general-purpose tools (<code>grep</code>, <code>sed</code>,
-        <code>cat</code>, Python). Evaluated on the hard subsets of DeonticBench, agentic harnesses
-        <strong>push the frontier on deontic reasoning, but unevenly</strong>: frontier models gain 15–30% on
-        SARA-Numeric under the Terminus-KIRA harness, while weaker open-source models degrade by 11–23% and
-        consume up to 4&times; more tokens on the same tasks.
-      </p>
-      <div class="fw-links">
-        <a class="fw-link" href="https://guangyaodou.github.io/harbor-deonticbench/" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm7.4 9h-3.1a15.6 15.6 0 0 0-1.2-5.7A8 8 0 0 1 19.4 11zM12 4.1c.9 1.2 1.9 3.5 2.2 6.9H9.8c.3-3.4 1.3-5.7 2.2-6.9zM4.6 13h3.1c.1 2.1.5 4 1.2 5.7A8 8 0 0 1 4.6 13zm3.1-2H4.6a8 8 0 0 1 4.3-5.7A15.6 15.6 0 0 0 7.7 11zM12 19.9c-.9-1.2-1.9-3.5-2.2-6.9h4.4c-.3 3.4-1.3 5.7-2.2 6.9zm3.1-1.2a15.6 15.6 0 0 0 1.2-5.7h3.1a8 8 0 0 1-4.3 5.7z"/></svg>
-          Project Site
-        </a>
-        <a class="fw-link" href="assets/dar_paper.pdf" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm8 1.5V8h4.5L14 3.5zM8 12h8v1.6H8V12zm0 3.4h8V17H8v-1.6zm0-6.8h4v1.6H8V8.6z"/></svg>
-          View PDF
-        </a>
+    <div class="kicker">Versions</div>
+    <h2>v1.0 vs v2.0</h2>
+    <p class="lead">v2.0 supersedes v1.0 and is the default everywhere. v1.0 is kept unchanged under a <code>v1.0</code> tag
+      on GitHub and a <code>v1.0</code> revision on Hugging Face, so earlier results stay reproducible.
+      Because v2.0 revises inputs and reference programs and removes some instances,
+      <strong>results on the two versions are not directly comparable</strong>.</p>
+
+    <div class="vcompare">
+      <div class="vcard current">
+        <h3>v2.0 <span class="pill few" style="background:var(--accent)">current · default</span></h3>
+        <div class="sub">December 2026 · AAAI 2027 paper (<a href="https://arxiv.org/abs/2604.04443v2" target="_blank" rel="noopener">arXiv v2</a>)</div>
+        <dl>
+          <dt>Tasks</dt><dd>1,942 whole · 276 hard</dd>
+          <dt>USCIS-AAO</dt><dd>3 labels: Accepted / Dismissed / Remanded</dd>
+          <dt>Audit</dt><dd>Every case checked for completeness and faithfulness; every program rewritten or confirmed and tested counterfactually. See <a href="https://arxiv.org/html/2604.04443v2#A1.SS3" target="_blank" rel="noopener">Appendix A.3</a></dd>
+          <dt>Results</dt><dd>12 current models: <a href="#results">this page</a>, the paper's <a href="https://arxiv.org/html/2604.04443v2#Sx4" target="_blank" rel="noopener">Results section</a></dd>
+          <dt>GitHub</dt><dd><code>main</code>, tag <code>v2.0</code></dd>
+          <dt>Hugging Face</dt><dd><code>main</code>, revision <code>v2.0</code></dd>
+        </dl>
+      </div>
+      <div class="vcard">
+        <h3>v1.0 <span class="tag" style="margin-left:0">previous</span></h3>
+        <div class="sub">Earlier preprint (<a href="https://arxiv.org/abs/2604.04443v1" target="_blank" rel="noopener">arXiv v1</a>)</div>
+        <dl>
+          <dt>Tasks</dt><dd>6,232 whole · 251 hard</dd>
+          <dt>USCIS-AAO</dt><dd>2 labels: Accepted / Dismissed</dd>
+          <dt>Audit</dt><dd>First audit–repair–re-audit round of reference programs</dd>
+          <dt>Results</dt><dd>Models reported in arXiv v1</dd>
+          <dt>GitHub</dt><dd>tag <code>v1.0</code></dd>
+          <dt>Hugging Face</dt><dd>revision <code>v1.0</code></dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="dlegend"><span><i class="b1"></i>v1.0</span><span><i class="b2"></i>v2.0</span></div>
+    <div class="dgrid">
+      <div class="dcard">
+        <div class="dhead"><span class="dname">SARA Numeric</span><span class="dbadge same">same size</span></div>
+        <div class="drow">
+          <span class="dlbl">Whole</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">100 <span class="arrow">→</span> <b>100</b></span>
+        </div>
+        <div class="drow">
+          <span class="dlbl">Hard</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">35 <span class="arrow">→</span> <b>35</b></span>
+        </div>
+        <p class="dnote">Convention note on rounding and joint-return taxpayers; 25 inputs clarified.</p>
+      </div>
+      <div class="dcard">
+        <div class="dhead"><span class="dname">SARA Binary</span><span class="dbadge same">same size</span></div>
+        <div class="drow">
+          <span class="dlbl">Whole</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">276 <span class="arrow">→</span> <b>276</b></span>
+        </div>
+        <div class="drow">
+          <span class="dlbl">Hard</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">30 <span class="arrow">→</span> <b>30</b></span>
+        </div>
+        <p class="dnote">Same tax convention note; 21 inputs clarified.</p>
+      </div>
+      <div class="dcard">
+        <div class="dhead"><span class="dname">Airline</span><span class="dbadge same">same size</span></div>
+        <div class="drow">
+          <span class="dlbl">Whole</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">300 <span class="arrow">→</span> <b>300</b></span>
+        </div>
+        <div class="drow">
+          <span class="dlbl">Hard</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">80 <span class="arrow">→</span> <b>80</b></span>
+        </div>
+        <p class="dnote">Convention note on checked-bag order; all 300 programs rewritten from the policy tables.</p>
+      </div>
+      <div class="dcard">
+        <div class="dhead"><span class="dname">Housing</span><span class="dbadge down">−4,555 cases</span></div>
+        <div class="drow">
+          <span class="dlbl">Whole</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:14.3%"></i></div>
+          <span class="dnum">5,314 <span class="arrow">→</span> <b>759</b></span>
+        </div>
+        <div class="drow">
+          <span class="dlbl">Hard</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:89.7%"></i></div>
+          <span class="dnum">78 <span class="arrow">→</span> <b>70</b></span>
+        </div>
+        <p class="dnote">Missing provisions and clarifying sentences added to 123 inputs; 19 cases removed.</p>
+      </div>
+      <div class="dcard">
+        <div class="dhead"><span class="dname">USCIS-AAO</span><span class="dbadge up">+265 cases</span></div>
+        <div class="drow">
+          <span class="dlbl">Whole</span>
+          <div class="dbars"><i class="b1" style="width:47.7%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">242 <span class="arrow">→</span> <b>507</b></span>
+        </div>
+        <div class="drow">
+          <span class="dlbl">Hard</span>
+          <div class="dbars"><i class="b1" style="width:45.9%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">28 <span class="arrow">→</span> <b>61</b></span>
+        </div>
+        <p class="dnote">Now three labels; leaked findings removed and decisive facts added to 183 inputs; 93 cases removed; determinate and open-texture classes.</p>
+      </div>
+      <div class="dcard total">
+        <div class="dhead"><span class="dname">All datasets</span><span class="dbadge total">v2.0</span></div>
+        <div class="drow">
+          <span class="dlbl">Whole</span>
+          <div class="dbars"><i class="b1" style="width:100.0%"></i><i class="b2" style="width:31.2%"></i></div>
+          <span class="dnum">6,232 <span class="arrow">→</span> <b>1,942</b></span>
+        </div>
+        <div class="drow">
+          <span class="dlbl">Hard</span>
+          <div class="dbars"><i class="b1" style="width:90.9%"></i><i class="b2" style="width:100.0%"></i></div>
+          <span class="dnum">251 <span class="arrow">→</span> <b>276</b></span>
+        </div>
+        <p class="dnote">352 inputs amended and 112 cases removed in the release audit. No gold label was changed.</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:28px; align-items:start">
+      <div>
+        <h3 style="margin-top:0">What the v2.0 release audit did</h3>
+        <ul class="changes">
+          <li><strong>Completeness:</strong> the supplied rules, facts, and question must determine the answer. <a href="https://arxiv.org/html/2604.04443v2#A1.SS3.SSS0.Px1" target="_blank" rel="noopener">Criteria</a></li>
+          <li><strong>Faithfulness:</strong> every rule in a reference program traces to the supplied law, every fact to the case text, and the answer is derived rather than asserted.</li>
+          <li>Every released program was rewritten or confirmed and checked with at least two counterfactual tests, at least one of which changes the answer. <a href="https://arxiv.org/html/2604.04443v2#A1.SS3.SSS0.Px2" target="_blank" rel="noopener">Second round</a></li>
+          <li>Inputs of 352 instances were amended; 112 cases that could not be made both complete and faithful were removed: 19 Housing and 93 USCIS-AAO. <a href="https://arxiv.org/html/2604.04443v2#A1.SS3" target="_blank" rel="noopener">Table 4</a></li>
+          <li>USCIS-AAO programs went through a further review round: format alignment, faithfulness review, and follow-up passes. <a href="https://arxiv.org/html/2604.04443v2#A1.SS3.SSS0.Px3" target="_blank" rel="noopener">Review round</a></li>
+        </ul>
+        <p class="small muted">Full details: <a href="https://arxiv.org/html/2604.04443v2#A1.SS3" target="_blank" rel="noopener">Appendix A.3 Release Audit</a> of the paper.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0" id="load-version">Loading a specific version</h3>
+<pre class="code"><span class="c"># v2.0 (default)</span>
+from datasets import load_dataset
+ds = load_dataset("gydou/DeonticBench", "sara_numeric")
+
+<span class="c"># v1.0</span>
+ds_v1 = load_dataset("gydou/DeonticBench", "sara_numeric",
+                     revision="v1.0")
+
+<span class="c"># v1.0 code and data together</span>
+git checkout v1.0
+python scripts/download_hf_data.py --revision v1.0 --force</pre>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ================= BIBTEX ================= -->
-<section>
+<section class="alt">
   <div class="wrap">
-    <h2>Citation</h2>
+    <div class="kicker">Related paper</div>
+    <div class="related">
+      <div>
+        <h2 style="font-size:1.4rem">DAR: Deontic Reasoning with Agentic Harnesses</h2>
+        <p class="muted small" style="margin:0 0 10px">Guangyao Dou, William Jurayj, Nils Holzenberger, Benjamin Van Durme</p>
+        <p style="margin:0">Deontic Agentic Reasoning (DAR) places the statute as a file in a harness environment and lets the model
+          examine it on demand with general-purpose tools (<code>grep</code>, <code>sed</code>, <code>cat</code>, Python).
+          On the DeonticBench hard subsets, agentic harnesses push the frontier on deontic reasoning, but unevenly: frontier
+          models gain 15–30% on SARA Numeric under the Terminus-KIRA harness, while weaker open-source models degrade by
+          11–23% and consume up to 4× more tokens.</p>
+      </div>
+      <div class="btn-row" style="flex-direction:column">
+        <a class="btn" href="https://guangyaodou.github.io/harbor-deonticbench/" target="_blank" rel="noopener">Project site</a>
+        <a class="btn" href="assets/dar_paper.pdf" target="_blank" rel="noopener">PDF</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="citation">
+  <div class="wrap narrow">
+    <div class="kicker">Citation</div>
+    <h2>Cite DeonticBench</h2>
+    <p class="lead">DeonticBench is accepted to the <strong>AAAI 2027 Main Technical Track</strong>. Please state the dataset version, v1.0 or v2.0, when you report results.</p>
     <div class="bib">
-      <button class="copy-btn" onclick="copyBib()">Copy</button>
-<pre id="bibtex">@article{dou2026deonticbench,
+      <button class="copy-btn" type="button" onclick="copyBib()">Copy</button>
+<pre class="code" id="bibtex">@article{dou2026deonticbench,
   title={DeonticBench: A Benchmark for Reasoning over Rules},
-  author={Dou, Guangyao and Brena, Luis and Deo, Akhil and Jurayj, William and Zhang, Jingyu and Holzenberger, Nils and Van Durme, Benjamin},
+  author={Dou, Guangyao and Brena, Luis and Deo, Akhil and Jurayj, William and Zhang, Jingyu and Blair-Stanek, Andrew and Holzenberger, Nils and Van Durme, Benjamin},
   journal={arXiv preprint arXiv:2604.04443},
   year={2026}
 }</pre>
@@ -531,27 +634,188 @@
 </section>
 
 <footer>
-  <p>
-    &copy; 2026 The DeonticBench Authors &nbsp;&middot;&nbsp;
-    <a href="https://github.com/guangyaodou/DeonticBench" target="_blank" rel="noopener">GitHub</a> &nbsp;&middot;&nbsp;
-    <a href="https://huggingface.co/datasets/gydou/DeonticBench" target="_blank" rel="noopener">Hugging Face</a> &nbsp;&middot;&nbsp;
+  <div class="wrap">
+    © 2026 The DeonticBench Authors &nbsp;·&nbsp;
+    <a href="https://github.com/guangyaodou/DeonticBench" target="_blank" rel="noopener">GitHub</a> &nbsp;·&nbsp;
+    <a href="https://huggingface.co/datasets/gydou/DeonticBench" target="_blank" rel="noopener">Hugging Face</a> &nbsp;·&nbsp;
     <a href="https://arxiv.org/abs/2604.04443" target="_blank" rel="noopener">arXiv</a>
-  </p>
-  <p style="margin-top:8px; font-size:0.82rem;">
-    Page template — feel free to edit author links and affiliations in <code>index.html</code>.
-  </p>
+  </div>
 </footer>
 
 <script>
-  function copyBib() {
-    const text = document.getElementById('bibtex').innerText;
-    navigator.clipboard.writeText(text).then(() => {
-      const btn = document.querySelector('.copy-btn');
-      const old = btn.innerText;
-      btn.innerText = 'Copied!';
-      setTimeout(() => btn.innerText = old, 1500);
+const RESULTS = [{"model": "GPT-5.6 Terra", "scores": {"Few-Shot": [[47.4, 31.4, 62.8], [95.6, 91.3, 98.8], [53.6, 33.7, 71.1], [73.4, 61.8, 84.6], [29.5, 17.8, 42.7]], "Zero-Shot": [[14.3, 5.7, 25.8], [80.0, 71.2, 88.7], [52.6, 32.6, 70.8], [71.8, 59.9, 83.6], [51.1, 38.8, 62.9]], "Direct": [[21.3, 8.6, 34.3], [32.5, 22.5, 42.5], [82.9, 68.3, 96.4], [78.4, 67.5, 88.6], [56.3, 45.0, 67.2]]}}, {"model": "GPT-6 Luna", "scores": {"Few-Shot": [[52.7, 37.2, 68.6], [91.9, 85.0, 97.5], [54.7, 33.7, 73.3], [75.0, 63.5, 85.3], [55.5, 43.5, 67.7]], "Zero-Shot": [[42.8, 25.8, 60.0], [80.1, 71.2, 88.7], [56.1, 35.9, 73.1], [77.6, 66.3, 87.9], [54.4, 42.8, 65.7]], "Direct": [[57.2, 40.0, 71.5], [66.3, 56.3, 76.3], [82.7, 67.0, 96.1], [78.1, 67.4, 87.5], [54.7, 42.9, 66.0]]}}, {"model": "Claude Opus 5", "scores": {"Few-Shot": [[74.4, 60.0, 88.5], [97.5, 93.8, 100.0], [61.4, 42.4, 77.9], [75.1, 63.1, 85.1], [67.8, 56.6, 78.8]], "Zero-Shot": [[51.2, 34.3, 68.6], [96.3, 91.2, 100.0], [70.0, 53.5, 84.6], [63.6, 50.5, 75.0], [65.6, 54.5, 76.2]], "Direct": [[62.7, 48.5, 77.1], [78.7, 68.7, 87.5], [96.5, 87.7, 100.0], [72.1, 60.4, 82.7], [63.2, 51.4, 74.3]]}}, {"model": "Claude Sonnet 4.6", "scores": {"Few-Shot": [[61.1, 45.7, 77.2], [95.0, 90.0, 98.7], [76.7, 61.2, 89.7], [66.3, 54.0, 77.4], [66.8, 56.4, 78.1]], "Zero-Shot": [[68.2, 51.4, 82.8], [96.3, 91.2, 100.0], [82.1, 67.1, 94.8], [70.4, 59.2, 81.9], [61.7, 50.6, 73.0]], "Direct": [[18.6, 5.7, 31.4], [41.1, 30.0, 51.3], [88.1, 75.3, 100.0], [61.3, 49.3, 74.2], [58.8, 46.6, 70.0]]}}, {"model": "Gemini 3.8 Flash", "scores": {"Few-Shot": [[57.3, 42.8, 74.3], [98.1, 95.0, 100.0], [54.8, 35.0, 72.6], [80.2, 68.9, 89.7], [72.6, 62.1, 82.5]], "Zero-Shot": [[40.2, 25.7, 57.2], [82.4, 73.7, 90.0], [54.7, 34.2, 73.3], [83.5, 73.6, 92.5], [65.0, 53.3, 75.8]], "Direct": [[73.9, 60.0, 85.7], [100.0, 100.0, 100.0], [94.7, 85.0, 100.0], [79.4, 67.7, 89.5], [66.1, 54.9, 77.1]]}}, {"model": "Amazon Ergo 1.0", "scores": {"Few-Shot": [[64.2, 48.6, 80.0], [97.5, 93.8, 100.0], [73.9, 58.3, 88.3], [74.4, 63.1, 85.3], [69.3, 58.4, 79.6]], "Zero-Shot": [[58.6, 42.9, 71.5], [96.2, 91.3, 100.0], [83.0, 69.3, 94.8], [66.0, 53.7, 78.3], [63.3, 51.8, 74.6]], "Direct": [[36.0, 22.8, 51.4], [72.7, 62.5, 81.3], [91.5, 79.9, 100.0], [67.6, 54.7, 79.6], [63.3, 51.6, 74.1]]}}, {"model": "Kimi K3", "scores": {"Few-Shot": [[68.4, 54.2, 82.9], [96.2, 91.3, 100.0], [59.0, 40.0, 75.3], [77.6, 67.1, 88.0], [66.8, 55.8, 78.0]], "Zero-Shot": [[62.7, 45.7, 80.0], [94.4, 88.8, 98.8], [79.8, 65.5, 92.9], [76.1, 64.8, 86.5], [64.3, 52.8, 75.4]], "Direct": [[55.8, 40.0, 71.5], [80.2, 71.2, 87.4], [87.8, 75.4, 100.0], [80.4, 69.1, 90.0], [59.1, 46.9, 70.3]]}}, {"model": "GLM-5.2", "scores": {"Few-Shot": [[51.4, 34.3, 68.5], [95.5, 90.0, 100.0], [56.7, 37.5, 73.4], [73.0, 60.8, 84.0], [63.8, 52.5, 74.5]], "Zero-Shot": [[65.5, 51.4, 80.0], [71.0, 60.0, 80.0], [68.8, 51.0, 84.7], [73.1, 61.8, 83.6], [61.9, 50.4, 72.9]], "Direct": [[64.0, 48.6, 77.1], [95.0, 90.0, 98.8], [89.6, 77.5, 100.0], [75.6, 64.3, 86.4], [61.9, 51.1, 72.7]]}}, {"model": "DeepSeek V4.1 Flash", "scores": {"Few-Shot": [[45.8, 28.6, 62.9], [81.3, 72.5, 90.0], [68.1, 49.9, 82.9], [65.7, 53.5, 77.7], [65.7, 55.0, 76.5]], "Zero-Shot": [[38.9, 22.9, 54.3], [52.4, 42.5, 63.8], [67.5, 50.2, 84.2], [69.4, 57.4, 80.5], [64.1, 52.0, 74.5]], "Direct": [[64.1, 48.5, 80.0], [87.0, 78.8, 93.8], [88.1, 75.8, 98.4], [70.7, 58.6, 82.5], [57.0, 45.8, 67.6]]}}, {"model": "Qwen3.6 35B-A3B", "scores": {"Few-Shot": [[23.8, 11.4, 37.2], [40.6, 30.0, 51.3], [58.0, 40.6, 74.9], [66.0, 53.8, 77.3], [52.8, 41.4, 64.4]], "Zero-Shot": [[25.6, 11.4, 40.0], [5.0, 1.3, 10.0], [70.3, 52.9, 84.8], [59.7, 46.5, 72.0], [44.9, 33.5, 57.0]], "Direct": [[49.6, 34.3, 65.7], [26.9, 17.5, 36.3], [88.2, 76.0, 96.7], [71.2, 59.1, 81.8], [53.2, 41.6, 65.2]]}}, {"model": "GPT-5.3 Codex", "scores": {"Few-Shot": [[54.7, 40.0, 71.4], [99.4, 97.5, 100.0], [50.7, 30.3, 67.3], [85.6, 76.5, 93.6], [58.6, 46.9, 70.0]], "Zero-Shot": [[49.8, 31.4, 65.7], [82.7, 73.7, 90.0], [50.0, 28.4, 67.3], [82.8, 72.5, 91.8], [54.0, 43.0, 64.8]], "Direct": [[44.1, 28.5, 60.0], [78.0, 68.8, 86.3], [84.4, 70.0, 96.6], [85.0, 75.0, 93.5], [54.1, 42.4, 66.0]]}}, {"model": "Qwen3 Coder Next", "scores": {"Few-Shot": [[17.9, 5.7, 31.4], [23.6, 13.8, 32.5], [58.7, 40.3, 75.6], [61.2, 48.7, 73.2], [48.3, 36.3, 60.0]], "Zero-Shot": [[11.3, 2.8, 22.8], [5.1, 1.3, 10.0], [62.8, 44.6, 79.1], [41.7, 27.6, 55.3], [41.4, 29.2, 53.2]], "Direct": [[41.0, 25.8, 57.2], [5.1, 1.3, 10.0], [83.6, 69.0, 96.6], [49.6, 36.7, 62.1], [43.9, 32.8, 55.5]]}}];
+const OPEN = new Set(["Amazon Ergo 1.0", "Kimi K3", "GLM-5.2", "DeepSeek V4.1 Flash", "Qwen3.6 35B-A3B", "Qwen3 Coder Next"]);
+const CODE = new Set(["GPT-5.3 Codex", "Qwen3 Coder Next"]);
+const DOMAINS = [
+  { name: "SARA Num.", metric: "Accuracy" },
+  { name: "Airline", metric: "Accuracy" },
+  { name: "SARA Bin.", metric: "Macro-F1" },
+  { name: "USCIS-AAO", metric: "Macro-F1" },
+  { name: "Housing", metric: "Macro-F1" },
+];
+const SETTING_COLOR = { "Few-Shot": "var(--few)", "Zero-Shot": "var(--zero)", "Direct": "var(--direct)" };
+let setting = "Few-Shot";
+let sortCol = null, sortDesc = true;
+
+function rowsFor(s) {
+  return RESULTS.map((m, idx) => {
+    const cells = DOMAINS.map((_, d) => {
+      if (s !== "Best") return { v: m.scores[s][d], s };
+      let best = null;
+      for (const k of ["Few-Shot", "Zero-Shot", "Direct"]) {
+        const v = m.scores[k][d];
+        if (!best || v[0] > best.v[0]) best = { v, s: k };
+      }
+      return best;
     });
+    const avg = cells.reduce((a, c) => a + c.v[0], 0) / cells.length;
+    return { model: m.model, idx, cells, avg };
+  });
+}
+
+function render() {
+  const head = document.getElementById("resHead");
+  head.innerHTML = '<th>Model</th>' + DOMAINS.map((d, i) =>
+    `<th class="sortable" data-col="${i}">${d.name}${sortCol === i ? (sortDesc ? " ↓" : " ↑") : ""}<span class="metric">${d.metric}</span></th>`
+  ).join("") + `<th class="sortable num" data-col="avg">Mean${sortCol === "avg" ? (sortDesc ? " ↓" : " ↑") : ""}<span class="metric">unweighted</span></th>`;
+  head.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+    const c = th.dataset.col === "avg" ? "avg" : Number(th.dataset.col);
+    if (sortCol === c) sortDesc = !sortDesc; else { sortCol = c; sortDesc = true; }
+    render();
+  }));
+
+  let rows = rowsFor(setting);
+  const best = DOMAINS.map((_, d) => Math.max(...rows.map(r => r.cells[d].v[0])));
+  if (sortCol !== null) {
+    const key = r => sortCol === "avg" ? r.avg : r.cells[sortCol].v[0];
+    rows = [...rows].sort((a, b) => sortDesc ? key(b) - key(a) : key(a) - key(b));
   }
+  const body = document.getElementById("resBody");
+  body.innerHTML = rows.map((r, i) => {
+    const sep = sortCol === null && r.model === "GPT-5.3 Codex" ? ' class="code-sep"' : "";
+    const tags = (OPEN.has(r.model) ? '<span class="tag">open</span>' : "") + (CODE.has(r.model) ? '<span class="tag">code</span>' : "");
+    const cells = r.cells.map((c, d) => {
+      const [v, lo, hi] = c.v;
+      const dot = setting === "Best" ? `<span class="setting-dot" style="background:${SETTING_COLOR[c.s]}" title="${c.s}"></span>` : "";
+      return `<td class="cell${v === best[d] ? " best" : ""}">${dot}<span class="v">${v.toFixed(1)}</span><span class="ci">[${lo.toFixed(1)}, ${hi.toFixed(1)}]</span><div class="bar"><i style="width:${v}%"></i></div></td>`;
+    }).join("");
+    return `<tr${sep}><td class="model">${r.model}${tags}</td>${cells}<td class="avg">${r.avg.toFixed(1)}</td></tr>`;
+  }).join("");
+}
+
+document.querySelectorAll(".controls .seg button").forEach(b => b.addEventListener("click", () => {
+  setting = b.dataset.setting;
+  document.querySelectorAll(".controls .seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+}));
+render();
+
+const CHANCE = {"SARA Num.": null, "Airline": null, "SARA Bin.": 49.9, "USCIS-AAO": 32.9, "Housing": 50.0};
+const FIG3 = {"GPT-5.6 Terra": {"SARA Num.": {"Direct": [21.3, 77.2, 1.5], "Zero-Shot": [14.3, 10.1, 75.6], "Few-Shot": [47.4, 13.0, 39.6]}, "Airline": {"Direct": [32.5, 67.5, 0.0], "Zero-Shot": [80.0, 14.3, 5.7], "Few-Shot": [95.6, 4.4, 0.0]}, "SARA Bin.": {"Direct": [83.5, 16.5, 0.0], "Zero-Shot": [38.7, 4.9, 56.4], "Few-Shot": [40.1, 4.9, 55.0]}, "USCIS-AAO": {"Direct": [79.6, 20.4, 0.0], "Zero-Shot": [71.9, 24.8, 3.3], "Few-Shot": [74.5, 24.7, 0.8]}, "Housing": {"Direct": [56.7, 43.3, 0.0], "Zero-Shot": [44.4, 27.7, 27.9], "Few-Shot": [20.1, 12.1, 67.8]}}, "GPT-6 Luna": {"SARA Num.": {"Direct": [57.2, 42.8, 0.0], "Zero-Shot": [42.8, 17.3, 40.0], "Few-Shot": [52.7, 14.5, 32.9]}, "Airline": {"Direct": [66.3, 33.7, 0.0], "Zero-Shot": [80.1, 17.4, 2.5], "Few-Shot": [91.9, 6.8, 1.3]}, "SARA Bin.": {"Direct": [83.5, 16.5, 0.0], "Zero-Shot": [41.8, 5.1, 53.1], "Few-Shot": [42.0, 8.3, 49.7]}, "USCIS-AAO": {"Direct": [79.2, 20.8, 0.0], "Zero-Shot": [78.7, 20.4, 0.8], "Few-Shot": [76.1, 22.2, 1.6]}, "Housing": {"Direct": [55.1, 44.9, 0.0], "Zero-Shot": [53.0, 40.6, 6.3], "Few-Shot": [48.0, 21.4, 30.6]}}, "Claude Opus 5": {"SARA Num.": {"Direct": [62.7, 37.3, 0.0], "Zero-Shot": [51.2, 19.0, 29.8], "Few-Shot": [74.4, 18.7, 6.9]}, "Airline": {"Direct": [78.7, 21.3, 0.0], "Zero-Shot": [96.3, 1.2, 2.5], "Few-Shot": [97.5, 2.5, 0.0]}, "SARA Bin.": {"Direct": [96.7, 3.3, 0.0], "Zero-Shot": [56.8, 3.4, 39.8], "Few-Shot": [47.1, 3.4, 49.5]}, "USCIS-AAO": {"Direct": [73.6, 26.4, 0.0], "Zero-Shot": [66.2, 33.8, 0.0], "Few-Shot": [76.6, 23.4, 0.0]}, "Housing": {"Direct": [63.9, 36.1, 0.0], "Zero-Shot": [63.0, 27.8, 9.2], "Few-Shot": [65.2, 25.5, 9.3]}}, "Claude Sonnet 4.6": {"SARA Num.": {"Direct": [18.6, 81.4, 0.0], "Zero-Shot": [68.2, 27.3, 4.5], "Few-Shot": [61.1, 20.3, 18.6]}, "Airline": {"Direct": [41.1, 58.9, 0.0], "Zero-Shot": [96.3, 1.8, 1.9], "Few-Shot": [95.0, 5.0, 0.0]}, "SARA Bin.": {"Direct": [88.6, 11.4, 0.0], "Zero-Shot": [76.8, 9.8, 13.4], "Few-Shot": [65.1, 3.3, 31.6]}, "USCIS-AAO": {"Direct": [62.4, 37.6, 0.0], "Zero-Shot": [71.4, 28.6, 0.0], "Few-Shot": [67.9, 32.1, 0.0]}, "Housing": {"Direct": [59.3, 40.7, 0.0], "Zero-Shot": [61.8, 36.1, 2.2], "Few-Shot": [66.6, 31.2, 2.1]}}, "Gemini 3.8 Flash": {"SARA Num.": {"Direct": [73.9, 26.1, 0.0], "Zero-Shot": [40.2, 7.1, 52.8], "Few-Shot": [57.3, 35.7, 7.0]}, "Airline": {"Direct": [100.0, 0.0, 0.0], "Zero-Shot": [82.4, 0.6, 17.0], "Few-Shot": [98.1, 1.2, 0.7]}, "SARA Bin.": {"Direct": [95.0, 5.0, 0.0], "Zero-Shot": [39.7, 3.3, 57.0], "Few-Shot": [38.8, 0.0, 61.2]}, "USCIS-AAO": {"Direct": [81.0, 19.0, 0.0], "Zero-Shot": [83.7, 15.6, 0.8], "Few-Shot": [81.9, 18.1, 0.0]}, "Housing": {"Direct": [66.5, 33.5, 0.0], "Zero-Shot": [62.6, 29.0, 8.4], "Few-Shot": [70.4, 22.1, 7.5]}}, "Amazon Ergo 1.0": {"SARA Num.": {"Direct": [36.0, 64.0, 0.0], "Zero-Shot": [58.6, 19.9, 21.5], "Few-Shot": [64.2, 31.5, 4.3]}, "Airline": {"Direct": [72.7, 27.3, 0.0], "Zero-Shot": [96.2, 3.8, 0.0], "Few-Shot": [97.5, 2.5, 0.0]}, "SARA Bin.": {"Direct": [91.8, 8.2, 0.0], "Zero-Shot": [76.7, 6.5, 16.8], "Few-Shot": [66.5, 11.7, 21.8]}, "USCIS-AAO": {"Direct": [70.3, 29.7, 0.0], "Zero-Shot": [68.6, 30.6, 0.8], "Few-Shot": [75.3, 23.9, 0.8]}, "Housing": {"Direct": [63.8, 36.2, 0.0], "Zero-Shot": [62.4, 33.3, 4.3], "Few-Shot": [68.8, 27.7, 3.5]}}, "Kimi K3": {"SARA Num.": {"Direct": [55.8, 44.2, 0.0], "Zero-Shot": [62.7, 22.7, 14.6], "Few-Shot": [68.4, 23.1, 8.6]}, "Airline": {"Direct": [80.2, 19.8, 0.0], "Zero-Shot": [94.4, 3.8, 1.9], "Few-Shot": [96.2, 3.8, 0.0]}, "SARA Bin.": {"Direct": [88.4, 11.6, 0.0], "Zero-Shot": [71.8, 6.7, 21.5], "Few-Shot": [47.9, 11.8, 40.3]}, "USCIS-AAO": {"Direct": [81.8, 18.1, 0.0], "Zero-Shot": [77.7, 22.3, 0.0], "Few-Shot": [78.6, 21.4, 0.0]}, "Housing": {"Direct": [59.5, 40.5, 0.0], "Zero-Shot": [64.6, 33.9, 1.5], "Few-Shot": [66.7, 30.5, 2.8]}}, "GLM-5.2": {"SARA Num.": {"Direct": [64.0, 36.0, 0.0], "Zero-Shot": [65.5, 20.3, 14.2], "Few-Shot": [51.4, 22.8, 25.8]}, "Airline": {"Direct": [95.0, 4.4, 0.6], "Zero-Shot": [71.0, 12.6, 16.4], "Few-Shot": [95.5, 4.4, 0.0]}, "SARA Bin.": {"Direct": [90.1, 9.9, 0.0], "Zero-Shot": [57.0, 6.6, 36.4], "Few-Shot": [44.5, 8.5, 47.0]}, "USCIS-AAO": {"Direct": [76.1, 23.1, 0.8], "Zero-Shot": [71.8, 24.1, 4.1], "Few-Shot": [74.4, 24.7, 0.9]}, "Housing": {"Direct": [62.3, 37.7, 0.0], "Zero-Shot": [59.3, 31.3, 9.4], "Few-Shot": [63.8, 29.8, 6.5]}}, "DeepSeek V4.1 Flash": {"SARA Num.": {"Direct": [64.1, 34.4, 1.5], "Zero-Shot": [38.9, 18.4, 42.7], "Few-Shot": [45.8, 28.6, 25.6]}, "Airline": {"Direct": [87.0, 4.8, 8.2], "Zero-Shot": [52.4, 2.4, 45.2], "Few-Shot": [81.3, 2.6, 16.2]}, "SARA Bin.": {"Direct": [86.9, 9.7, 3.4], "Zero-Shot": [56.5, 8.2, 35.3], "Few-Shot": [55.2, 4.9, 39.9]}, "USCIS-AAO": {"Direct": [72.7, 25.7, 1.6], "Zero-Shot": [64.8, 16.3, 18.9], "Few-Shot": [62.8, 19.9, 17.2]}, "Housing": {"Direct": [57.2, 42.1, 0.7], "Zero-Shot": [60.8, 27.8, 11.4], "Few-Shot": [62.4, 25.5, 12.1]}}, "Qwen3.6 35B-A3B": {"SARA Num.": {"Direct": [49.6, 50.4, 0.0], "Zero-Shot": [25.6, 34.8, 39.6], "Few-Shot": [23.8, 36.0, 40.2]}, "Airline": {"Direct": [26.9, 73.2, 0.0], "Zero-Shot": [5.0, 38.6, 56.4], "Few-Shot": [40.6, 46.9, 12.6]}, "SARA Bin.": {"Direct": [88.5, 11.5, 0.0], "Zero-Shot": [63.3, 13.4, 23.3], "Few-Shot": [53.3, 16.7, 30.0]}, "USCIS-AAO": {"Direct": [72.6, 27.4, 0.0], "Zero-Shot": [58.0, 33.8, 8.2], "Few-Shot": [67.2, 32.9, 0.0]}, "Housing": {"Direct": [53.7, 46.3, 0.0], "Zero-Shot": [42.4, 41.4, 16.2], "Few-Shot": [52.4, 38.3, 9.3]}}, "GPT-5.3 Codex": {"SARA Num.": {"Direct": [44.1, 55.9, 0.0], "Zero-Shot": [49.8, 21.5, 28.6], "Few-Shot": [54.7, 18.5, 26.8]}, "Airline": {"Direct": [78.0, 22.0, 0.0], "Zero-Shot": [82.7, 12.1, 5.2], "Few-Shot": [99.4, 0.6, 0.0]}, "SARA Bin.": {"Direct": [85.0, 14.9, 0.0], "Zero-Shot": [36.6, 6.6, 56.8], "Few-Shot": [38.4, 8.2, 53.4]}, "USCIS-AAO": {"Direct": [86.0, 14.0, 0.0], "Zero-Shot": [83.5, 15.8, 0.8], "Few-Shot": [86.0, 13.2, 0.9]}, "Housing": {"Direct": [55.0, 45.0, 0.0], "Zero-Shot": [51.6, 37.8, 10.6], "Few-Shot": [56.6, 28.5, 14.9]}}, "Qwen3 Coder Next": {"SARA Num.": {"Direct": [41.0, 59.0, 0.0], "Zero-Shot": [11.3, 30.0, 58.6], "Few-Shot": [17.9, 42.9, 39.1]}, "Airline": {"Direct": [5.1, 95.0, 0.0], "Zero-Shot": [5.1, 35.9, 59.0], "Few-Shot": [23.6, 41.2, 35.2]}, "SARA Bin.": {"Direct": [83.6, 14.7, 1.7], "Zero-Shot": [51.8, 11.5, 36.8], "Few-Shot": [50.2, 18.3, 31.5]}, "USCIS-AAO": {"Direct": [52.3, 47.7, 0.0], "Zero-Shot": [31.5, 15.7, 52.8], "Few-Shot": [55.5, 22.2, 22.3]}, "Housing": {"Direct": [44.2, 55.8, 0.0], "Zero-Shot": [36.1, 36.4, 27.5], "Few-Shot": [46.7, 39.7, 13.7]}}};
+const SIX = ["Claude Opus 5", "Gemini 3.8 Flash", "GPT-5.3 Codex", "Kimi K3", "DeepSeek V4.1 Flash", "Qwen3.6 35B-A3B"];
+const ORDER3 = ["Direct", "Zero-Shot", "Few-Shot"];
+const LABEL = { "Direct": "Direct", "Zero-Shot": "Zero-shot", "Few-Shot": "Few-shot" };
+{
+  const tip = document.createElement("div");
+  tip.id = "tip";
+  document.body.appendChild(tip);
+  const showTip = (el, x, y) => {
+    tip.innerHTML = el.dataset.tip;
+    tip.classList.add("on");
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + "px";
+    tip.style.top = (y - h - 12 < 8 ? y + 18 : y - h - 12) + "px";
+  };
+  const hideTip = () => tip.classList.remove("on");
+  const bindTips = root => {
+    root.addEventListener("pointermove", e => {
+      const el = e.target.closest("[data-tip]");
+      if (el && root.contains(el)) showTip(el, e.clientX, e.clientY); else hideTip();
+    });
+    root.addEventListener("pointerleave", hideTip);
+  };
+
+  // Figure 2
+  const f2 = document.getElementById("fig2");
+  const yOf = { "Direct": 25, "Zero-Shot": 50, "Few-Shot": 75 };
+  let h = '<div></div>' + DOMAINS.map(d => `<div class="hd">${d.name}<span>${d.metric}</span></div>`).join("");
+  RESULTS.forEach((m, r) => {
+    const sep = m.model === "GPT-5.3 Codex" ? " sep" : "";
+    h += `<div class="mn${sep}" data-r="${r}">${m.model}</div>`;
+    DOMAINS.forEach((d, i) => {
+      const c = CHANCE[d.name];
+      let cell = c == null ? "" : `<i class="chance" style="left:${c}%" data-tip="Chance: <b>${c}</b>"></i>`;
+      for (const k of ORDER3) {
+        const [v, lo, hi] = m.scores[k][i];
+        const col = SETTING_COLOR[k];
+        const t = `<b>${m.model}</b><br>${d.name} · ${LABEL[k]}<br><b>${v.toFixed(1)}</b> &nbsp;95% CI [${lo.toFixed(1)}, ${hi.toFixed(1)}]`;
+        cell += `<i class="ci" data-k="${k}" style="left:${lo}%;width:${hi - lo}%;top:${yOf[k]}%;background:${col}" data-tip="${t}"></i>`;
+        cell += `<i class="pt" data-k="${k}" style="left:${v}%;top:${yOf[k]}%;background:${col};color:${col}" data-tip="${t}"></i>`;
+      }
+      h += `<div class="pc${sep}" data-r="${r}">${cell}</div>`;
+    });
+  });
+  h += '<div></div>' + DOMAINS.map(() => '<div class="ax"><span style="left:0%;transform:none">0</span><span style="left:50%">50</span><span style="left:100%;transform:translateX(-100%)">100</span></div>').join("");
+  f2.innerHTML = h;
+  bindTips(f2);
+  let hlRow = null;
+  f2.addEventListener("pointerover", e => {
+    const el = e.target.closest("[data-r]");
+    const r = el ? el.dataset.r : null;
+    if (r === hlRow) return;
+    f2.querySelectorAll(".hl").forEach(x => x.classList.remove("hl"));
+    if (r !== null) f2.querySelectorAll(`[data-r="${r}"]`).forEach(x => x.classList.add("hl"));
+    hlRow = r;
+  });
+  f2.addEventListener("pointerleave", () => { f2.querySelectorAll(".hl").forEach(x => x.classList.remove("hl")); hlRow = null; });
+  document.querySelectorAll("#leg2 button.lg").forEach(b => b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    f2.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x => x.classList.toggle("off", !on));
+  }));
+
+  // Figure 3
+  const f3 = document.getElementById("fig3");
+  const CODE3 = new Set(["GPT-5.3 Codex", "Qwen3 Coder Next"]);
+  const draw3 = ms => {
+    f3.classList.toggle("all", ms.length > 6);
+    let g = '<div></div>' + ms.map(m => `<div class="hd${CODE3.has(m) ? " code" : ""}">${m}</div>`).join("");
+    DOMAINS.forEach(d => {
+      g += `<div class="dn">${d.name}</div>`;
+      ms.forEach(m => {
+        const bars = ORDER3.map(k => {
+          const [c, w, a] = FIG3[m][d.name][k];
+          const t = `<b>${m}</b><br>${d.name} · ${LABEL[k]}` +
+            `<div class="row"><i style="background:${SETTING_COLOR[k]}"></i>Correct <b>${c}%</b></div>` +
+            `<div class="row"><i style="background:#d68fb8"></i>Wrong <b>${w}%</b></div>` +
+            `<div class="row"><i class="hatch"></i>Abstain <b>${a}%</b></div>`;
+          return `<div class="fb" data-tip='${t}'><i style="height:${c}%;background:${SETTING_COLOR[k]}"></i><i class="w" style="height:${w}%"></i><i class="hatch" style="height:${a}%"></i></div>`;
+        }).join("");
+        g += `<div class="fc">${bars}</div>`;
+      });
+    });
+    f3.innerHTML = g;
+  };
+  draw3(SIX);
+  bindTips(f3);
+  const b6 = document.getElementById("f3-six"), b12 = document.getElementById("f3-all");
+  const pick = all => {
+    b6.setAttribute("aria-pressed", String(!all));
+    b12.setAttribute("aria-pressed", String(all));
+    draw3(all ? Object.keys(FIG3) : SIX);
+  };
+  b6.addEventListener("click", () => pick(false));
+  b12.addEventListener("click", () => pick(true));
+}
+
+function copyBib() {
+  const text = document.getElementById("bibtex").innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector(".copy-btn");
+    btn.innerText = "Copied!";
+    setTimeout(() => (btn.innerText = "Copy"), 1500);
+  });
+}
 </script>
 </body>
 </html>

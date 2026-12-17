@@ -584,7 +584,7 @@ main :-
 ```
 """
 
-DISCARDED_SARA_EXAMPLE=r"""
+EXEMPLAR_SARA_NUMERIC = r"""
 Example 1:
 % Alice was paid $1200 in 2019 for services performed in jail. Alice was committed to jail from January 24, 2015 to May 5th, 2019. From May 5th 2019 to Dec 31st 2019, Alice was paid $5320 in remuneration. Alice takes the standard deduction.
 
@@ -592,164 +592,91 @@ Example 1:
 % How much tax does Alice have to pay in 2019? 
 
 ```prolog
-/* ─────────────────────────  STATUTORY RULES  ───────────────────────── */
+/* Encoding of the supplied statutes that bear on this case (§1, §2, §63,
+   §151, §152, §3301, §3306, §7703).  Closed world: an event the text does
+   not narrate did not happen.  Exact arithmetic with rationals; the §1 and
+   §3301 amounts are rounded separately, then added. */
+:- set_prolog_flag(prefer_rationals, true).
+:- discontiguous income/3.
+:- dynamic marriage/3, dependent/3, nonresident_alien/2, itemized/3,
+           employer_paid_wages/3.
 
-/* ---- wages, gross-income, and taxable-income computations ---- */
-
-% sumlist(List, Sum)  – simple deterministic list-sum helper
-sumlist([],Acc,Acc).
-sumlist([H|T],Acc0,Sum) :-
-    Acc1 is Acc0 + H,
-    sumlist(T,Acc1,Sum).
-
-% gross_income(Person, Year, Gross)
-gross_income(P,Y,GI) :-
-    findall(Amt, wages(P,Y,Amt,_Source), L),
-    sumlist(L,0,GI).
-
-/* ---- filing-status rules ---- */
-
-% default facts – no information indicates “no”
-married(_P,_Y)       :- fail.          % no marriage facts supplied
-surviving_spouse(_P,_Y) :- fail.       % none in this case
-head_of_household(_P,_Y) :- fail.      % none in this case
-
-status(P,Y,single) :-
-    \+ married(P,Y),
-    \+ surviving_spouse(P,Y),
-    \+ head_of_household(P,Y).
-
-/* ---- standard deduction (special 2018-2025 amounts) ---- */
-standard_deduction(single,             _Y, 12000).
-standard_deduction(head_of_household,  _Y, 18000).
-standard_deduction(surviving_spouse,   _Y, 24000).
-standard_deduction(married_joint,      _Y, 24000).
-standard_deduction(married_separate,   _Y, 12000).
-
-standard_deduction_for(P,Y,Ded) :-
-    status(P,Y,S),
-    standard_deduction(S,Y,Ded).
-
-/* ---- taxable income ---- */
-taxable_income(P,Y,TI) :-
-    gross_income(P,Y,GI),
-    standard_deduction_for(P,Y,SD),
-    TI0 is GI - SD,
-    ( TI0 > 0 -> TI = TI0 ; TI = 0 ).
-
-/* ---- individual income-tax rates, §1(c) brackets ---- */
-tax_single(TI,Tax) :-
-    ( TI =< 22100 ->
-        Tax is 0.15 * TI
-    ; TI =< 53500 ->
-        Tax is 3315 + 0.28 * (TI - 22100)
-    ; TI =< 115000 ->
-        Tax is 12107 + 0.31 * (TI - 53500)
-    ; TI =< 250000 ->
-        Tax is 31172 + 0.36 * (TI - 115000)
-    ;   Tax is 79772 + 0.396 * (TI - 250000)
-    ).
-/* ---- top-level tax predicate ---- */
-tax(P,Y,Tax) :-
-    status(P,Y,single),            % the only possible status here
-    taxable_income(P,Y,TI),
-    tax_single(TI,Tax).
 /* ─────────────────────────────  CASE FACTS  ───────────────────────────── */
+% "Alice was paid $1200 in 2019 for services performed in jail."
+income(alice, 2019, 1200).
+% "Alice was committed to jail from January 24, 2015 to May 5th, 2019."
+% §3306(c)(21) excludes service by a person committed to a penal institution
+% from "employment"; that bears on the FUTA tax of whoever employed Alice,
+% not on Alice's own income tax.  The $1200 is still gross income to her.
+committed_penal(alice, date(2015,1,24), date(2019,5,5)).
+% "From May 5th 2019 to Dec 31st 2019, Alice was paid $5320 in remuneration."
+income(alice, 2019, 5320).
+% "Alice takes the standard deduction."  -> no itemized/3 fact.
+% No marriage, dependent, or employer facts are narrated (closed world).
 
-% wages(Person, Year, Amount, SourceTag)
-wages(alice, 2019, 1200, jail_service).
-wages(alice, 2019, 5320, post_release_work).
+/* ─────────────────────────────  STATUTORY RULES  ───────────────────────── */
+gross_income(P, Y, G) :- aggregate_all(sum(A), income(P, Y, A), G).
+
+% §7703(a): marital status at the close of the year.
+married(P, Y) :- ( marriage(P, _, date(YM,_,_)) ; marriage(_, P, date(YM,_,_)) ), YM =< Y.
+% §2(b)(1): head of household needs a qualifying person in the household.
+head_of_household(P, Y) :- \+ married(P, Y), dependent(_, P, Y).
+% §1(a)-(d) filing status.  (A surviving spouse under §2(a) needs a deceased
+% spouse; none is narrated.)
+filing_status(P, Y, married_separate)  :- married(P, Y), !.
+filing_status(P, Y, head_of_household) :- head_of_household(P, Y), !.
+filing_status(_, _, single).
+
+% §63(c)(2),(7): basic standard deduction; 2018-2025 amounts in (7).
+basic_sd(single, Y, A)            :- ( Y >= 2018, Y =< 2025 -> A = 12000 ; A = 3000 ).
+basic_sd(married_separate, Y, A)  :- basic_sd(single, Y, A).
+basic_sd(head_of_household, Y, A) :- ( Y >= 2018, Y =< 2025 -> A = 18000 ; A = 4400 ).
+standard_deduction(P, Y, SD) :- filing_status(P, Y, FS), basic_sd(FS, Y, SD).
+
+% §151(d)(1),(5): exemption amount is $2,000, reduced to zero for 2018-2025.
+exemption_amount(Y, E) :- ( Y >= 2018, Y =< 2025 -> E = 0 ; E = 2000 ).
+% §151(b): one exemption for the taxpayer; §151(c): one per dependent.
+personal_exemptions(P, Y, PE) :-
+    aggregate_all(count, dependent(_, P, Y), ND),
+    exemption_amount(Y, E), PE is (1 + ND) * E.
+
+% §63(b): taxable income of a non-itemizer.
+taxable_income(P, Y, TI) :-
+    \+ itemized(P, Y, _),
+    gross_income(P, Y, G), standard_deduction(P, Y, SD), personal_exemptions(P, Y, PE),
+    TI is max(0, G - SD - PE).
+
+% §1(c) unmarried individuals, §1(b) heads of households, §1(d) married
+% filing separately: Upper-Rate pairs (rate in percent).
+brackets(single,            [22100-15, 53500-28, 115000-31, 250000-36, inf-39.6]).
+brackets(head_of_household, [29600-15, 76400-28, 127500-31, 250000-36, inf-39.6]).
+brackets(married_separate,  [18450-15, 44575-28, 70000-31, 125000-36, inf-39.6]).
+progressive(_, [], _, 0).
+progressive(Lo, [Hi-R|Rest], TI, Tax) :-
+    R1 is rationalize(R),
+    ( Hi == inf -> Top = TI ; Top is min(TI, Hi) ),
+    Slice is max(0, Top - Lo),
+    ( Hi == inf -> Tax is Slice * R1 / 100
+    ; progressive(Hi, Rest, TI, TR), Tax is Slice * R1 / 100 + TR ).
+income_tax(P, Y, Tax) :-
+    filing_status(P, Y, FS), brackets(FS, B), taxable_income(P, Y, TI),
+    progressive(0, B, TI, Tax).
+
+% §3301: an employer owes 6% of wages paid for employment (§3306(b),(c)).
+% Alice is narrated only as an employee, so she owes no §3301 tax.
+excise_tax(P, Y, T) :-
+    aggregate_all(sum(W), employer_paid_wages(P, Y, W), Wages),
+    T is 6 * Wages / 100.
+
+tax(P, Y, Total) :-
+    income_tax(P, Y, IT), excise_tax(P, Y, ET),
+    Total is round(IT) + round(ET).
 
 /* ───────────────────────────────  QUERY  ─────────────────────────────── */
-
 :- tax(alice, 2019, Tax), format('Tax result: ~w~n', [Tax]).
 :- halt.
 ```
 =============
-"""
-
-EXEMPLAR_SARA_V1 = """
-Example 2:
-% Text
-% In 2017, Alice's gross income was $33200. Alice and Bob have been married since Feb 3rd, 2017. Alice has been blind since October 4, 2013. Alice and Bob file jointly in 2017. Bob has no gross income in 2017. Alice and Bob take the standard deduction. Alice and Bob has the same principal place of abode from 2017 to 2020.
-
-% Question
-% How much tax does Alice have to pay in 2017? 
-
-```prolog
-/* Facts from the case */
-gross_income(alice, 2017, 33200).
-gross_income(bob,   2017,     0).
-
-blind(alice, 2017).
-
-married(alice, bob, 2017).
-
-joint_return(2017).
-
-/* Basic amounts taken straight from the statutes              */
-/* §63(c)(2)(A): 200% × $3,000 = $6,000 for MFJ basic standard */
-base_standard_deduction_joint(6000).
-
-/* §63(f): $600 per blind (or age-65) spouse on a joint return */
-additional_standard_deduction(Year, Add) :-
-    findall(600, (blind(Person, Year), married(Person, _, Year)), L),
-    sum_list(L, Add).
-
-/* Full standard deduction for this joint return               */
-standard_deduction(Year, SD) :-
-    joint_return(Year),
-    base_standard_deduction_joint(Base),
-    additional_standard_deduction(Year, Add),
-    SD is Base + Add.
-
-/* §151(d)(1): personal exemption amount                        */
-personal_exemption_amount(2000).
-
-/* Two spouses ⇒ two personal exemptions on a joint return      */
-personal_exemptions(Year, Exempt) :-
-    joint_return(Year),
-    personal_exemption_amount(A),
-    Exempt is A * 2.
-
-/* Combine spouses’ gross income                                */
-combined_gross_income(Year, GI) :-
-    findall(I, gross_income(_, Year, I), L),
-    sum_list(L, GI).
-
-/* §63(b): taxable income = AGI – std-deduction – exemptions     */
-taxable_income(Year, TI) :-
-    combined_gross_income(Year, GI),
-    standard_deduction(Year, SD),
-    personal_exemptions(Year, PE),
-    TI0 is GI - SD - PE,
-    ( TI0 > 0 -> TI = TI0 ; TI = 0 ).
-
-/* §1(a) MFJ rate schedule – only first bracket needed here      */
-tax_bracket_joint(TI, Tax) :-
-    TI =< 36900,
-    Tax is TI * 0.15.
-
-/* Total tax for the joint return                               */
-tax_due(Year, Tax) :-
-    taxable_income(Year, TI),
-    tax_bracket_joint(TI, Tax).
-
-/* Alias so the query can use the exact name asked for          */
-tax("Alice", Year, Tax) :-
-    tax(alice, Year, Tax).
-
-tax(alice, Year, Tax) :-
-    tax_due(Year, Tax).
-
-/* Helper: sum elements of a list                               */
-sum_list([], 0).
-sum_list([H|T], Sum) :- sum_list(T, R), Sum is H + R.
-
-/* Query required by the problem statement                      */
-:- tax("Alice", 2017, Tax), format('Tax result: ~w~n', [Tax]).
-:- halt.
-```
 """
 
 EXEMPLARS_V2 = """
@@ -1145,35 +1072,122 @@ EXAMPLE_USCIS_ONE_SHOT = r"""
 ## USCIS Sample
 
 ### Input
-You are an expert in the analysis of immigration appeals and you will parse these Administrative Appeals Office cases into Prolog Code.
-Parse the facts and rules into Prolog code, ensuring that the program's output is binary: either Dismissed or Accepted.
+You are an expert in the analysis of immigration appeals and you will parse these Administrative Appeals Office cases into Prolog code.
+Parse the facts and rules into Prolog code, ensuring that the program's output is exactly one of three dispositions: Accepted, Dismissed, or Remanded.
+Accepted means the appeal or motion is sustained or otherwise resolved favorably by the AAO. Dismissed means the appeal or motion is dismissed or the prior denial remains in place. Remanded means the prior decision is withdrawn or vacated and the matter is returned for further proceedings or a new decision.
 You are given the following facts:
-The petitioner is a native and citizen of Guatemala who held U-2 nonimmigrant status from May 2017 until May 2021. She timely filed Form I-485 to adjust status as a derivative U nonimmigrant in March 2021 seeking lawful permanent resident status. The Vermont Service Center director denied her I-485, stating she had not submitted a completed Form I-693, Report of Immigration Medical Examination and Vaccination Record. The petitioner appealed that denial and, on appeal, submitted a newly executed Form I-693 medical examination.
+This matter concerns an appeal from a Vermont Service Center decision on a Form I-918 petition. The Petitioner seeks U-1 nonimmigrant status as a victim of qualifying criminal activity and filed the petition in November 2020. The Director denied the petition after noting that it was not accompanied by a Supplement B and that the filing did not contain required biometrics, including a photograph and fingerprints. On appeal, the Petitioner submitted a brief and additional evidence and stated that he had not included a Supplement B with the original filing but later obtained an updated Supplement B that was re-certified on March 23, 2021. The record includes a Supplement B submitted on appeal that is signed March 24, 2021.
 
 You are given the following rules:
-Section 245(m) of the Act contains the eligibility requirements for individuals seeking to adjust status to that of a lawful permanent resident (LPR) based on having been granted U nonimmigrant status. In addition, an applicant for adjustment of status under 245(m) must comply with the general eligibility and documentary requirements to adjust status at 8 C.F.R. § 245 .5, which requires that the applicant"have a medical examination by a designated civil surgeon, whose report setting forth the findings of the mental and physical condition of the applicant, including compliance with section 212(a)(l)(A)(ii) of the Act, shall be incorporated into the record."
+INA 214(p)(1): The petition filed by an alien under section 1101(a)(15)(U)(i) of this title shall contain a certification from a Federal, State, or local law enforcement official, prosecutor, judge, or other Federal, State, or local authority investigating criminal activity described in section 1101(a)(15)(U)(iii) of this title.
+8 C.F.R. 214.14(c)(2) Initial evidence. Form I-918 must include the following initial evidence: (i) Form I-918, Supplement B, "U Nonimmigrant Status Certification," signed by a certifying official within the six months immediately preceding the filing of Form I-918.
+[AAO Decision] (a) Sustain: If an appellant establishes eligibility for the requested immigration benefit, the AAO may sustain the appeal and order the approval of the application or petition. (b) Dismissal: The AAO may dismiss an appeal when an appellant fails to establish eligibility for the requested immigration benefit, when the appeal is moot, or when the appellant withdraws the appeal.
 
-For true/false or yes/no predicates, use arity 0 and check it is consistent for all clauses. For example, use there_is_evidence. instead of there_is_evidence(True).
-Output format contract:
-- Return exactly one runnable fenced Prolog block.
-- When executed, print exactly one final token: Accepted or Dismissed.
-- Do not print labels/metadata such as "Label:", confidence values, or explanations.
-Indicate your prolog code using:
-```prolog
-<YOUR_LOGIC_PROGRAM_HERE>
-```
-Do not include the query in the prolog output, only include the entrypoint.
-Include this structure at the end and work assuming that eligibility_met is all the conditions necessary to Accept the case. Therefore, this must be the last part of the program.
+Program must be self-executing under `swipl -f file.pl`.
+Output only the Prolog program; do not include a separate query or explanatory text.
+Define main/0 and end with exactly :- initialization(main, main).
+When executed, print exactly one token: Accepted, Dismissed, or Remanded.
+Encode each fact from the record as a Prolog fact, for example supplement_b_submitted_on_appeal. or reunification_not_viable(father, death). Precede each fact with a % comment quoting the sentence of the record that supports it.
+Before each rule, add a % comment citing its legal basis (statute, regulation, or precedent decision).
+Use arity 0 for derived yes/no conditions: write prong1_met, not prong1_met(true).
+Every predicate referenced in any rule body must be defined or declared. In SWI-Prolog, calling an undefined predicate raises an error, and the case is scored as an abstention. For a condition the record does not establish, declare it with :- dynamic name/0. so that it simply fails.
+Predicate names must contain only lowercase letters, digits, and underscores. Never use periods or hyphens inside a name (write u_s_officials, not u.s_officials).
+Define eligibility_met to capture all conditions necessary to accept the case (resolve it finally in the applicant's favor). Define remand_required to capture all conditions establishing that the prior decision must be withdrawn or vacated and the matter returned for further proceedings or a new decision.
+Always define both predicates. If the record presents no ground for remand, define remand_required :- fail. The predicates remand_required and eligibility_met describe mutually exclusive dispositions: if the record establishes a ground for remand, eligibility_met must not also succeed (exclude it with \+), and vice versa.
+Keep the program concise (typically 30-80 lines): state each fact and rule once; do not enumerate cases or repeat clauses. End your response right after the program.
+Include the required program structure shown in the following box at the end of the program.
 ```prolog
 decision(Result) :-
-    (   eligibility_met
+    (   remand_required -> Result = 'Remanded'
+    ;   eligibility_met -> Result = 'Accepted'
+    ;   Result = 'Dismissed'
+    ).
+
+main :- decision(R), writeln(R).
+
+:- initialization(main, main).
+```
+
+Solution (Prolog):
+```prolog
+% U-1 (Form I-918) appeal; Supplement B signed after the petition was filed.
+% "The Petitioner seeks U-1 nonimmigrant status ... and filed the petition in November 2020."
+petition_filed(2020, 11).
+% "The record includes a Supplement B submitted on appeal that is signed March 24, 2021."
+supplement_b_signed(2021, 3).
+
+% ---- Rules ----
+% 8 C.F.R. 214.14(c)(2)(i): Form I-918 must include a Supplement B "signed by a certifying
+% official within the six months immediately preceding the filing of Form I-918".
+month_index(Y, M, I) :- I is Y*12 + M.
+timely_supplement_b :-
+    petition_filed(FY, FM), month_index(FY, FM, F),
+    supplement_b_signed(SY, SM), month_index(SY, SM, S),
+    S =< F, F - S =< 6.
+
+% INA 214(p)(1): the petition "shall contain a certification"; [AAO Decision] (a) sustain only
+% if eligibility is established. The biometrics ground need not be reached.
+eligibility_met :- timely_supplement_b.
+% [AAO Decision]: the record identifies no defect in the Director's decision requiring remand.
+remand_required :- fail.
+
+decision(Result) :-
+    (   remand_required -> Result = 'Remanded'
+    ;   eligibility_met -> Result = 'Accepted'
+    ;   Result = 'Dismissed'
+    ).
+
+main :- decision(R), writeln(R).
+
+:- initialization(main, main).
+```
+"""
+
+
+# Exemplar as submitted with the AAAI supplementary (long handle_undefined tail).
+# Used only when DEONTIC_PROMPT=paper-runs, to reproduce the paper's USCIS runs.
+EXAMPLE_USCIS_ONE_SHOT_AAAI = r"""
+## USCIS Sample
+
+### Input
+You are an expert in the analysis of immigration appeals and you will parse these Administrative Appeals Office cases into Prolog code.
+Parse the facts and rules into Prolog code, ensuring that the program's output is exactly one of three dispositions: Accepted, Dismissed, or Remanded.
+Accepted means the appeal or motion is sustained or otherwise resolved favorably by the AAO. Dismissed means the appeal or motion is dismissed or the prior denial remains in place. Remanded means the prior decision is withdrawn or vacated and the matter is returned for further proceedings or a new decision.
+You are given the following facts:
+This matter concerns an appeal from a Vermont Service Center decision on a Form I-918 petition. The Petitioner seeks U-1 nonimmigrant status as a victim of qualifying criminal activity and filed the petition in November 2020. The Director denied the petition after noting that it was not accompanied by a Supplement B and that the filing did not contain required biometrics, including a photograph and fingerprints. On appeal, the Petitioner submitted a brief and additional evidence and stated that he had not included a Supplement B with the original filing but later obtained an updated Supplement B that was re-certified on March 23, 2021. The record includes a Supplement B submitted on appeal that is signed March 24, 2021.
+
+You are given the following rules:
+INA 214(p)(1): The petition filed by an alien under section 1101(a)(15)(U)(i) of this title shall contain a certification from a Federal, State, or local law enforcement official, prosecutor, judge, or other Federal, State, or local authority investigating criminal activity described in section 1101(a)(15)(U)(iii) of this title.
+8 C.F.R. 214.14(c)(2) Initial evidence. Form I-918 must include the following initial evidence: (i) Form I-918, Supplement B, "U Nonimmigrant Status Certification," signed by a certifying official within the six months immediately preceding the filing of Form I-918.
+[AAO Decision] (a) Sustain: If an appellant establishes eligibility for the requested immigration benefit, the AAO may sustain the appeal and order the approval of the application or petition. (b) Dismissal: The AAO may dismiss an appeal when an appellant fails to establish eligibility for the requested immigration benefit, when the appeal is moot, or when the appellant withdraws the appeal.
+
+For true/false or yes/no predicates, use arity 0. For example, use there_is_evidence. instead of there_is_evidence(true).
+Program must be self-executing under `swipl -f file.pl`.
+Output only the Prolog program; do not include a separate query or explanatory text.
+Define main/0 and end with exactly :- initialization(main, main).
+When executed, print exactly one token: Accepted, Dismissed, or Remanded.
+Every predicate referenced in any rule body must be defined somewhere in the program. In SWI-Prolog, calling an undefined predicate raises an error instead of failing. To represent that a condition is not established, define the predicate explicitly to fail rather than referencing an undefined name.
+Predicate names must contain only lowercase letters, digits, and underscores. Never use periods or hyphens inside a name (write u_s_officials, not u.s_officials).
+Define eligibility_met to capture all conditions necessary to accept the case (resolve it finally in the applicant's favor). Define remand_required to capture all conditions establishing that the prior decision must be withdrawn or vacated and the matter returned for further proceedings or a new decision.
+Always define both predicates. If the record presents no ground for remand, define remand_required :- fail. The predicates remand_required and eligibility_met describe mutually exclusive dispositions: if the record establishes a ground for remand, do not also derive full eligibility for final approval, and vice versa.
+Include the required program structure shown in the following box at the end of the program.
+```prolog
+decision(Result) :-
+    (   remand_required
+    ->  Result = 'Remanded'
+    ;   eligibility_met
     ->  Result = 'Accepted'
     ;   Result = 'Dismissed'
     ).
 
- main :-
+main :-
     catch(
-        (   decision(Result),
+        (   (   remand_required,
+                eligibility_met
+            ->  format(user_error, 'conflict: both remand_required and eligibility_met~n', [])
+            ;   true
+            ),
+            decision(Result),
             writeln(Result)
         ),
         error(existence_error(procedure, PI), _),
@@ -1194,50 +1208,56 @@ handle_undefined(Name/Arity) :-
 
 Solution (Prolog):
 ```prolog
-% Facts (zero-arity predicates for yes/no style facts)
-petitioner_from_guatemala.
-held_u2_from_may_2017_until_may_2021.
-filed_i485_march_2021.
-timely_filed.
-derivative_u_status.
-director_denied_for_missing_i693.
-appealed.
-submitted_i693_on_appeal.
-i693_executed_by_designated_civil_surgeon.
-i693_includes_vaccination_compliance.
+% Rules applied: INA 214(p)(1) (a U petition "shall contain a certification" from
+% a certifying official); 8 C.F.R. 214.14(c)(2)(i) (initial evidence: Form I-918
+% Supplement B "signed by a certifying official within the six months immediately
+% preceding the filing of Form I-918"); AAO Practice Manual 3.14 dispositions.
 
-% Legal-rule facts (expressing applicability of statutory/regulatory requirements)
-section_245m_applicable.
-cfr_8_245_5_requires_medical.
-general_documentary_requirements_met.
+% Facts from the narrative.  Dates are encoded as month indices (Year*12 + Month).
+% "The Petitioner ... filed the petition in November 2020."
+filing_month(M) :- M is 2020*12 + 11.
+% "he had not included a Supplement B with the original filing"
+% "The record includes a Supplement B submitted on appeal that is signed March 24, 2021."
+supp_b_signed_month(M) :- M is 2021*12 + 3.
 
-% Derived predicates (zero-arity as required)
-was_u_nonimmigrant_and_derivative_at_filing :-
-    derivative_u_status,
-    timely_filed.
+% 8 C.F.R. 214.14(c)(2)(i): the certification must be signed within the six
+% months immediately preceding the filing date, so a certification signed after
+% filing cannot satisfy the initial-evidence requirement.
+timely_supplement_b :-
+    filing_month(F),
+    supp_b_signed_month(S),
+    S =< F,
+    F - S =< 6.
 
-medical_exam_valid :-
-    submitted_i693_on_appeal,
-    i693_executed_by_designated_civil_surgeon,
-    i693_includes_vaccination_compliance.
-
-% eligibility_met must represent all conditions necessary to Accept the case
+% INA 214(p)(1): the petition must contain a qualifying certification.  The
+% Director's other ground (missing biometrics) need not be reached once this
+% requirement fails.
 eligibility_met :-
-    section_245m_applicable,
-    cfr_8_245_5_requires_medical,
-    was_u_nonimmigrant_and_derivative_at_filing,
-    medical_exam_valid,
-    general_documentary_requirements_met.
+    timely_supplement_b.
+
+% A remand requires a defect in the Director's decision that calls for further
+% proceedings.  The Director denied on the regulatory initial-evidence ground,
+% and the facts identify no procedural error.
+procedural_defect_in_director_decision :- fail.
+remand_required :-
+    procedural_defect_in_director_decision.
 
 decision(Result) :-
-    (   eligibility_met
+    (   remand_required
+    ->  Result = 'Remanded'
+    ;   eligibility_met
     ->  Result = 'Accepted'
     ;   Result = 'Dismissed'
     ).
 
 main :-
     catch(
-        (   decision(Result),
+        (   (   remand_required,
+                eligibility_met
+            ->  format(user_error, 'conflict: both remand_required and eligibility_met~n', [])
+            ;   true
+            ),
+            decision(Result),
             writeln(Result)
         ),
         error(existence_error(procedure, PI), _),

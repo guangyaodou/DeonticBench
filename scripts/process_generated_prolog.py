@@ -53,13 +53,15 @@ def _resolve_housing_label(datum: dict) -> str:
 
 def _resolve_uscis_label(datum: dict) -> str:
     gold = datum.get("gold_answer", "")
-    if isinstance(gold, str) and gold.strip().lower() in ("accepted", "dismissed"):
+    if isinstance(gold, str) and gold.strip().lower() in ("accepted", "dismissed", "remanded"):
         return gold.strip().capitalize()
     label = datum.get("label")
     if label == 1:
         return "Accepted"
     if label == -1:
         return "Dismissed"
+    if label == 2:
+        return "Remanded"
     return ""
 
 
@@ -80,7 +82,7 @@ INITIALIZATION_RE = re.compile(
     r":-\s*initialization\s*\(\s*main\s*,\s*main\s*\)\s*\.",
     flags=re.IGNORECASE,
 )
-MAIN_DEF_RE = re.compile(r"(^|\n)\s*main\s*(?::-|-->|\\.)", flags=re.IGNORECASE)
+MAIN_DEF_RE = re.compile(r"(^|\n)\s*main\s*(?::-|-->|\.)", flags=re.IGNORECASE)
 
 
 def extract_prolog_block(answer: object) -> str:

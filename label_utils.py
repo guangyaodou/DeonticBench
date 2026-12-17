@@ -43,11 +43,22 @@ def normalize_legal_ir_label(value) -> Optional[int]:
     )
 
 
+USCIS_REMANDED = 2
+
+
 def normalize_uscis_label(value) -> Optional[int]:
-    """Map USCIS labels to +1/-1/0."""
+    """Map USCIS labels to +1 (Accepted) / -1 (Dismissed) / 2 (Remanded) / 0 (abstain).
+
+    The public two-label harness folded "remand(ed)" into Accepted (+1); the AAAI
+    benchmark is three-label, so Remanded is its own class.
+    """
+    if isinstance(value, str) and value.strip().lower() in {"remand", "remanded"}:
+        return USCIS_REMANDED
+    if isinstance(value, (int, float)) and int(value) == USCIS_REMANDED:
+        return USCIS_REMANDED
     return _normalize_binary_label(
         value,
-        positive_tokens={"accepted", "accept", "yes", "y", "true", "1", "+1", "remand", "remanded"},
+        positive_tokens={"accepted", "accept", "sustained", "yes", "y", "true", "1", "+1"},
         negative_tokens={"dismissed", "dismiss", "no", "n", "false", "-1"},
         abstain_tokens={"abstain", "abstention", "unknown", "error", "none", "0"},
     )

@@ -36,3 +36,7 @@ venv/
 *.swp
 *.swo
 scripts/run_reference_prolog.py
+
+# Full splits are distributed via Hugging Face (scripts/download_hf_data.py);
+# data/uscis-aao/whole.json exceeds GitHub's 100 MB file limit.
+data/*/whole.json

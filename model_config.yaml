@@ -18,8 +18,27 @@ reasoning_models:
   - moonshotai/Kimi-K2-Thinking
   - Qwen/Qwen3-235B-A22B-Thinking-2507
   - openai/gpt-5.2-codex
+  # AAAI camera-ready rerun (2026-12). IDs as sent to each provider (OpenRouter
+  # ids without the :batch suffix). All run at reasoning effort `medium`.
+  - gpt-5.6-terra                 # OpenAI batch
+  - gpt-6-luna                    # OpenAI batch
+  - anthropic/claude-sonnet-4.6   # OpenRouter real-time, pinned to Anthropic
+  - anthropic/claude-opus-5       # OpenRouter :batch
+  - google/gemini-3.8-flash       # OpenRouter :batch
+  - qwen/qwen3.6-35b-a3b          # OpenRouter real-time
+  - moonshotai/Kimi-K3            # Together batch
+  - zai-org/GLM-5.2               # Together batch
+  - deepseek-ai/DeepSeek-V4.1-Flash-1017  # Together batch
+  - gpt-5.3-codex                 # OpenAI real-time, Responses API (Batch API rejects it)
+  - amazon/ergo-1.0               # OpenRouter real-time, pinned to Amazon Bedrock
 
 model_params:
+  # GLM-5.2's chat template only has `high` and `max` reasoning levels; any other
+  # value (including `medium`) falls through to `max`. `high` is its lowest level
+  # and the closest match to the `medium` used for every other model.
+  zai-org/GLM-5.2:
+    reasoning_effort: high
+
   Qwen/Qwen3-235B-A22B-Thinking-2507:
     temperature: 0.6
     top_p: 0.95
