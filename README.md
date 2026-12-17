@@ -1,8 +1,6 @@
 # DeonticBench
 
-> **Accepted to AAAI 2027, Main Technical Track.**
-
-**DeonticBench** is a benchmark for evaluating LLMs on deontic reasoning over real-world legal and regulatory rules. Given the governing rules and the facts of a case, a model must derive the legally correct answer, either by writing an executable Prolog program (few-shot or zero-shot) or by answering directly in natural language. The benchmark has 1,942 tasks across four domains (U.S. federal tax, airline baggage policies, U.S. state housing law, and USCIS immigration appeals) in five datasets, and every case comes with a verified reference Prolog program.
+**DeonticBench** (AAAI 2027, Main Technical Track) is a benchmark for evaluating LLMs on deontic reasoning over real-world legal and regulatory rules. Given the governing rules and the facts of a case, a model must derive the legally correct answer, either by writing an executable Prolog program (few-shot or zero-shot) or by answering directly in natural language. The benchmark has 1,942 tasks across four domains (U.S. federal tax, airline baggage policies, U.S. state housing law, and USCIS immigration appeals) in five datasets, and every case comes with a verified reference Prolog program.
 
 <p align="center">
   🌐 <a href="https://guangyaodou.github.io/DeonticBench/"><b>Project Website</b></a> &nbsp;•&nbsp;
