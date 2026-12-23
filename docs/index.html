@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DeonticBench — A Benchmark for Reasoning over Rules (AAAI 2027)</title>
+<title>DeonticBench v2 — A Benchmark for Reasoning over Rules (AAAI 2027)</title>
 <meta name="description" content="DeonticBench v2.0: 1,942 audited tasks for evaluating LLMs on deontic reasoning over real-world tax, airline, housing, and immigration rules, each with a reference Prolog program." />
-<meta property="og:title" content="DeonticBench — A Benchmark for Reasoning over Rules" />
+<meta property="og:title" content="DeonticBench v2 — A Benchmark for Reasoning over Rules" />
 <meta property="og:description" content="1,942 audited deontic-reasoning tasks over real-world rules, with reference Prolog programs. Dataset v2.0, AAAI 2027." />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="https://guangyaodou.github.io/DeonticBench/assets/teaser.png" />
@@ -49,12 +49,14 @@
   nav.top .links { display: flex; gap: 18px; margin-left: auto; font-size: 0.92rem; }
   nav.top .links a { color: var(--ink-2); }
   nav.top .links a:hover { color: var(--accent); text-decoration: none; }
-  nav.top .ver { font-size: 0.75rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; }
+  nav.top .ver { font-size: 0.9rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; }
 
   /* hero */
   header.hero { padding: 64px 0 36px; text-align: center; background: radial-gradient(1200px 400px at 50% -10%, #e9ecff 0%, rgba(255,255,255,0) 70%); }
   .badges { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
   .badge { font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); }
+  .badge.ver-badge { font-size: 1.05rem; font-weight: 700; padding: 6px 18px; background: var(--accent-soft); border-color: #d5dafa; color: var(--accent); }
+  .badge.ver-badge span { font-weight: 500; color: var(--ink-2); }
   .badge.strong { background: var(--accent); border-color: var(--accent); color: #fff; }
   header.hero h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); margin: 0; letter-spacing: -0.03em; line-height: 1.1; }
   header.hero .tagline { font-size: clamp(1.1rem, 2.4vw, 1.4rem); color: var(--ink-2); margin: 10px 0 22px; }
@@ -283,7 +285,7 @@
     </div>
     <h1>DeonticBench</h1>
     <p class="tagline">A Benchmark for Reasoning over Rules</p>
-    <div class="badges"><span class="badge">Dataset v2.0 · December 2026</span></div>
+    <div class="badges"><span class="badge ver-badge">Dataset v2.0 <span>· December 2026</span></span></div>
     <p class="authors">
       <a href="https://guangyaodou.github.io/" target="_blank" rel="noopener">Guangyao Dou</a><sup>1</sup>,
       Luis Brena<sup>1</sup>, Akhil Deo<sup>1</sup>, William Jurayj<sup>1</sup>, Jingyu Zhang<sup>1</sup>,
@@ -324,13 +326,13 @@
   <div class="wrap">
     <figure>
       <img src="assets/teaser.png" alt="Walkthrough of a DeonticBench instance: rules and case facts are translated by an LLM into Prolog, which SWI-Prolog executes to answer how much tax Alice owes in 2017." />
-      <figcaption><strong>Figure 1.</strong> A DeonticBench instance in the symbolic setting. (1) Given the full problem context, the model identifies and applies the relevant rules. (2) It translates the problem into Prolog. (3) SWI-Prolog executes the program. The example is a 2017 tax-liability case.</figcaption>
+      <figcaption><strong>Figure 1.</strong> A DeonticBench v2 instance in the symbolic setting. (1) Given the full problem context, the model identifies and applies the relevant rules. (2) It translates the problem into Prolog. (3) SWI-Prolog executes the program. The example is a 2017 tax-liability case.</figcaption>
     </figure>
 
     <div class="stats">
-      <div class="stat"><div class="n">1,942</div><div class="l">audited tasks</div></div>
+      <div class="stat"><div class="n">1,942</div><div class="l">audited tasks in v2</div></div>
       <div class="stat"><div class="n">4</div><div class="l">real-world domains</div></div>
-      <div class="stat"><div class="n">276</div><div class="l">hard-split tasks</div></div>
+      <div class="stat"><div class="n">276</div><div class="l">v2 hard-split tasks</div></div>
       <div class="stat"><div class="n">3</div><div class="l">prompting strategies</div></div>
       <div class="stat"><div class="n">12</div><div class="l">models evaluated</div></div>
     </div>
@@ -345,7 +347,7 @@
       Reasoning with complex, context-specific rules remains challenging for large language models (LLMs). In legal
       and policy settings, this manifests as <em>deontic reasoning</em>: applying explicit rules to case-specific facts
       to answer questions directly or indirectly regarding obligations, permissions, and prohibitions.
-      <strong>DeonticBench</strong> is a benchmark of 1,942 tasks across U.S. federal taxes, airline baggage policies,
+      <strong>DeonticBench v2</strong> is a benchmark of 1,942 tasks across U.S. federal taxes, airline baggage policies,
       U.S. immigration administration, and U.S. state housing law. It supports both direct deontic reasoning in natural
       language and an optional solver-based workflow, in which models translate statutes and case facts into executable
       Prolog, producing a formal problem representation and an explicit execution trace. We release reference Prolog
@@ -366,7 +368,7 @@
     <h2>Five datasets, four domains</h2>
     <p class="lead">The four domains are U.S. federal tax, airline baggage policies, U.S. state housing law, and U.S. immigration appeals. The tax domain, built on SARA, has two datasets: <strong>SARA Numeric</strong> asks for the tax owed, and <strong>SARA Binary</strong> asks whether a statute-grounded claim follows from the rules and case facts. The other three domains have one dataset each.</p>
     <p class="lead">Every case pairs rules, case facts, and a question with a gold answer and a reference Prolog program.
-      The <strong>hard</strong> split is the evaluation set used in the paper; <strong>whole</strong> contains all released cases.
+      In v2, the <strong>hard</strong> split is the evaluation set used in the paper; <strong>whole</strong> contains all released cases.
       Domain names link to the source datasets; USCIS-AAO is introduced in this work.</p>
     <div class="table-wrap">
       <table>
@@ -399,7 +401,7 @@
   <div class="wrap">
     <div class="kicker">Results · v2.0 hard split</div>
     <h2>Main results</h2>
-    <p class="lead">Twelve models, two generations per case, medium reasoning effort (high for GLM-5.2), 65,536-token output cap.
+    <p class="lead">Results on the v2 hard split: twelve models, two generations per case, medium reasoning effort (high for GLM-5.2), 65,536-token output cap.
       Scores are bootstrap means with 95% confidence intervals; abstentions (e.g., Prolog that does not run) count as incorrect.
       Click a column to sort. Details: <a href="https://arxiv.org/html/2604.04443v2#Sx3" target="_blank" rel="noopener">Experimental Setup</a> and <a href="https://arxiv.org/html/2604.04443v2#A3.SS1" target="_blank" rel="noopener">Appendix C.1</a> (metrics and bootstrap).</p>
     <div class="controls">
@@ -432,11 +434,11 @@
 
     <figure style="margin-top:40px">
       <div class="chart" role="img" aria-label="Dot plot of results for twelve models on five domains under few-shot, zero-shot, and direct prompting, with 95% bootstrap confidence intervals."><div class="chart-top"><div class="chart-legend" id="leg2"><button type="button" class="lg" id="lg-direct" data-k="Direct" aria-pressed="true"><i class="dot" style="background:var(--direct)"></i>Direct</button><button type="button" class="lg" id="lg-zero" data-k="Zero-Shot" aria-pressed="true"><i class="dot" style="background:var(--zero)"></i>Zero-shot</button><button type="button" class="lg" id="lg-few" data-k="Few-Shot" aria-pressed="true"><i class="dot" style="background:var(--few)"></i>Few-shot</button><span><i class="ln"></i>Chance</span></div><span class="chart-hint">Click a strategy to show or hide it · hover for values</span></div><div class="f2" id="fig2"></div></div>
-      <figcaption><strong>Figure 2.</strong> Main results with 95% bootstrap confidence intervals. Dashed lines mark chance, the expected macro-F1 of a uniform-random classifier over each split's label distribution. The two models below the thick line are code-specialized. Hover over a point for its value and interval; use the legend to compare strategies.</figcaption>
+      <figcaption><strong>Figure 2.</strong> Main results on the v2 hard split, with 95% bootstrap confidence intervals. Dashed lines mark chance, the expected macro-F1 of a uniform-random classifier over each split's label distribution. The two models below the thick line are code-specialized. Hover over a point for its value and interval; use the legend to compare strategies.</figcaption>
     </figure>
     <figure style="margin-top:32px">
       <div class="chart" role="img" aria-label="Stacked bars showing the share of correct, wrong, and abstained answers for six models in five domains under direct, zero-shot, and few-shot prompting."><div class="chart-top"><div class="chart-legend"><span><i style="background:var(--direct)"></i>Correct, direct</span><span><i style="background:var(--zero)"></i>Correct, zero-shot</span><span><i style="background:var(--few)"></i>Correct, few-shot</span><span><i class="w" style="background:#d68fb8"></i>Wrong</span><span><i class="hatch"></i>Abstain</span></div><div class="seg" role="group" aria-label="Models shown"><button type="button" id="f3-six" aria-pressed="true">6 models (paper)</button><button type="button" id="f3-all" aria-pressed="false">All 12 models</button></div></div><div class="f3" id="fig3"></div></div>
-      <figcaption><strong>Figure 3.</strong> How six models fail. Each cell shows direct, zero-shot, and few-shot bars, left to right, split into correct (colored by setting), wrong (solid pink), and abstain (hatched). Hover over a bar for its shares, or switch to all twelve models. On USCIS-AAO and Housing, most errors are confident wrong answers rather than abstentions.</figcaption>
+      <figcaption><strong>Figure 3.</strong> How six models fail on the v2 hard split. Each cell shows direct, zero-shot, and few-shot bars, left to right, split into correct (colored by setting), wrong (solid pink), and abstain (hatched). Hover over a bar for its shares, or switch to all twelve models. On USCIS-AAO and Housing, most errors are confident wrong answers rather than abstentions.</figcaption>
     </figure>
   </div>
 </section>

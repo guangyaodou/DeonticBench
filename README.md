@@ -1,6 +1,6 @@
-# DeonticBench
+# DeonticBench (v2.0)
 
-**DeonticBench** (AAAI 2027, Main Technical Track) is a benchmark for evaluating LLMs on deontic reasoning over real-world legal and regulatory rules. Given the governing rules and the facts of a case, a model must derive the legally correct answer, either by writing an executable Prolog program (few-shot or zero-shot) or by answering directly in natural language. The benchmark has 1,942 tasks across four domains (U.S. federal tax, airline baggage policies, U.S. state housing law, and USCIS immigration appeals) in five datasets, and every case comes with a verified reference Prolog program.
+**DeonticBench v2** (AAAI 2027, Main Technical Track) is a benchmark for evaluating LLMs on deontic reasoning over real-world legal and regulatory rules. Given the governing rules and the facts of a case, a model must derive the legally correct answer, either by writing an executable Prolog program (few-shot or zero-shot) or by answering directly in natural language. The benchmark has 1,942 tasks across four domains (U.S. federal tax, airline baggage policies, U.S. state housing law, and USCIS immigration appeals) in five datasets, and every case comes with a verified reference Prolog program.
 
 <p align="center">
   🌐 <a href="https://guangyaodou.github.io/DeonticBench/"><b>Project Website</b></a> &nbsp;•&nbsp;
@@ -19,7 +19,7 @@
   <img src="assets/deontic_bench_main_plot.png" alt="DeonticBench overview" width="90%">
 </p>
 
-*Figure 1: Walkthrough of a DeonticBench instance in the symbolic setting. (1) Given the full problem context, the model performs deontic reasoning to identify and apply the relevant rules. (2) The LLM translates the problem into Prolog code. (3) The generated Prolog is executed by SWI-Prolog solver. The illustrated example is a 2017 tax-liability case.*
+*Figure 1: Walkthrough of a DeonticBench v2 instance in the symbolic setting. (1) Given the full problem context, the model performs deontic reasoning to identify and apply the relevant rules. (2) The LLM translates the problem into Prolog code. (3) The generated Prolog is executed by SWI-Prolog solver. The illustrated example is a 2017 tax-liability case.*
 
 ## Table of Contents
 
@@ -100,7 +100,7 @@ This writes each split to `data/<domain>/<split>.json`, the same layout the expe
 
 The four domains are U.S. federal tax, airline baggage policies, U.S. state housing law, and U.S. immigration appeals. The tax domain, built on SARA, has **two datasets**: **SARA Numeric** asks for the tax owed, and **SARA Binary** asks whether a statute-grounded claim follows from the rules and case facts. Both share the same tax statutes. The other three domains have one dataset each.
 
-Each dataset has three splits: **smoke** (5 cases for quick sanity checks), **hard** (the curated evaluation subset used in the paper), and **whole** (all released cases). The hard set is always a subset of whole.
+Each dataset has three splits: **smoke** (5 cases for quick sanity checks), **hard** (the curated v2 evaluation subset used in the paper), and **whole** (all released cases). The hard set is always a subset of whole.
 
 | Dataset | Description | Label | Metric | Smoke | Hard | Whole |
 |---|---|---|---|---:|---:|---:|
